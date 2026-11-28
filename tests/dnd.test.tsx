@@ -12,6 +12,7 @@ import {
   type DragPreviewRenderer,
   type DropEvent,
 } from '../src';
+import { mockRects } from './dnd-helpers';
 
 class TestDataTransfer {
   private data = new Map<string, string>();
@@ -113,6 +114,7 @@ describe('drag and drop primitives', () => {
   });
 
   it('serializes native drags, negotiates operations, and renders a custom preview', () => {
+    const rects = mockRects(100, 50);
     const onDrop = vi.fn();
     const onDragEnd = vi.fn();
     const preview = createRef<DragPreviewRenderer>();
@@ -150,6 +152,7 @@ describe('drag and drop primitives', () => {
     expect(onDragEnd).toHaveBeenCalledWith(
       expect.objectContaining({ dropOperation: 'move', type: 'dragend' }),
     );
+    rects.mockRestore();
   });
 
   it('cancels keyboard dragging with Escape', async () => {

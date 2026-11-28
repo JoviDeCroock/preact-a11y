@@ -1,8 +1,13 @@
 import type { JSX, RefObject, TargetedKeyboardEvent } from '../preactTypes';
 import { useEffect, useRef } from 'preact/hooks';
+import { useId } from '../utils/useId';
 import type { CollectionKey, DropTarget } from '../collections/delegates';
 import { getCollectionSession, markCollectionDrop } from './collectionSession';
-import { isKeyboardDragging } from './keyboardManager';
+import {
+  focusKeyboardDropTarget,
+  isKeyboardDragging,
+  type KeyboardDropTarget,
+} from './keyboardManager';
 import {
   DIRECTORY_DRAG_TYPE,
   type DragTypes,
@@ -10,7 +15,7 @@ import {
   type DropItem,
   type DropOperation,
 } from './types';
-import { useDrop } from './useDrop';
+import { useDropInternal } from './useDrop';
 
 export interface CollectionKeyboardDelegate {
   getKeyBelow?(key: CollectionKey): CollectionKey | null;
@@ -44,6 +49,8 @@ export interface DroppableCollectionState {
   setTarget(target: DropTarget | null): void;
   isDropTarget(target: DropTarget | null): boolean;
   getDropOperation(event: CollectionDropOperationEvent): DropOperation;
+  /** Optional item text, used for localized drop indicator labels such as "Insert between". */
+  getTextValue?(key: CollectionKey): string;
 }
 
 export interface DroppableCollectionEventBase {
@@ -104,6 +111,8 @@ export interface DroppableCollectionResult {
 export interface DroppableRegistration {
   options: DroppableCollectionOptions;
   state: DroppableCollectionState;
+  rootRef?: RefObject<HTMLElement>;
+  id?: string;
 }
 
 const registrations = new WeakMap<DroppableCollectionState, DroppableRegistration>();
@@ -236,6 +245,108 @@ export function collectionSessionIsValid(
   );
 }
 
+type Position = NonNullable<DropTarget['dropPosition']>;
+const POSITIONS: Position[] = ['before', 'on', 'after'];
+
+function sameTarget(left: DropTarget, right: DropTarget) {
+  return (
+    left.type === right.type &&
+    left.key === right.key &&
+    (left.dropPosition ?? 'on') === (right.dropPosition ?? 'on')
+  );
+}
+
+function collectionTarget(target: KeyboardDropTarget, state: DroppableCollectionState) {
+  const info = target.collection;
+  return info?.state === state ? (info.target as DropTarget) : undefined;
+}
+
+/** Focuses the first valid registered drop position for `key`, in the given position order. */
+function focusPosition(
+  state: DroppableCollectionState,
+  key: CollectionKey,
+  positions: Position[],
+  from?: DropTarget,
+) {
+  for (const position of positions) {
+    const focused = focusKeyboardDropTarget((candidate) => {
+      const target = collectionTarget(candidate, state);
+      return (
+        target?.type === 'item' &&
+        target.key === key &&
+        (target.dropPosition ?? 'on') === position &&
+        !(from && sameTarget(from, target))
+      );
+    });
+    if (focused) return true;
+  }
+  return false;
+}
+
+/**
+ * Moves a keyboard drag session between drop positions of a collection, following the
+ * consumer's keyboard delegate. Returns false to fall back to cycling standalone targets.
+ */
+export function navigateCollectionDropTarget(
+  state: DroppableCollectionState,
+  from: DropTarget,
+  event: KeyboardEvent,
+): boolean {
+  const registration = registrations.get(state);
+  if (!registration) return false;
+  const delegate = registration.options.keyboardDelegate;
+  const forward = [...POSITIONS];
+  const backward: Position[] = ['after', 'on', 'before'];
+
+  const first = () => delegate.getFirstKey?.() ?? null;
+  const last = () => delegate.getLastKey?.() ?? null;
+  const moveAcross = (
+    step: ((key: CollectionKey) => CollectionKey | null) | undefined,
+    order: Position[],
+  ) => {
+    if (!step) return false;
+    if (from.type !== 'item' || from.key == null) {
+      const start = order === forward ? first() : last();
+      return start != null && focusPosition(state, start, order);
+    }
+    const position = from.dropPosition ?? 'on';
+    // Later (or earlier) positions on the same item come first.
+    const rest = order.slice(order.indexOf(position) + 1);
+    if (rest.length && focusPosition(state, from.key, rest, from)) return true;
+    let key: CollectionKey | null = from.key;
+    for (let guard = 0; guard < 1000; guard++) {
+      key = step(key);
+      if (key == null) return false;
+      // "after A" and "before B" are the same gap; skip the duplicate stop when possible.
+      const skip = order === forward ? position === 'after' : position === 'before';
+      const preferred = skip ? order.slice(1) : order;
+      if (focusPosition(state, key, preferred) || focusPosition(state, key, order)) return true;
+    }
+    return false;
+  };
+
+  switch (event.key) {
+    case 'ArrowDown':
+      return moveAcross(delegate.getKeyBelow?.bind(delegate), forward);
+    case 'ArrowUp':
+      return moveAcross(delegate.getKeyAbove?.bind(delegate), backward);
+    case 'ArrowRight':
+      return moveAcross(delegate.getKeyRightOf?.bind(delegate), forward);
+    case 'ArrowLeft':
+      return moveAcross(delegate.getKeyLeftOf?.bind(delegate), backward);
+    case 'Home': {
+      const key = first();
+      return key != null && focusPosition(state, key, forward);
+    }
+    case 'End': {
+      const key = last();
+      return key != null && focusPosition(state, key, backward);
+    }
+    default:
+      return false;
+  }
+}
+
 /** Adds root-level pointer and keyboard drop behavior to a controlled collection. */
 export function useDroppableCollection(
   options: DroppableCollectionOptions,
@@ -245,6 +356,9 @@ export function useDroppableCollection(
   const registrationRef = useRef<DroppableRegistration>({ options, state });
   registrationRef.current.options = options;
   registrationRef.current.state = state;
+  registrationRef.current.rootRef = ref;
+  const id = useId();
+  registrationRef.current.id = id;
   const registration = registrationRef.current;
   registrations.set(state, registration);
   activeTargets.set(state, state.target);
@@ -257,39 +371,51 @@ export function useDroppableCollection(
         (candidate) =>
           getCollectionDropOperation(registration, candidate, types, allowed) !== 'cancel',
       ) ?? ROOT_TARGET;
-    setDroppableTarget(state, target);
+    if (!sameTargetOrNull(getDroppableTarget(state), target)) setDroppableTarget(state, target);
     return target;
   };
 
-  const drop = useDrop({
-    ref,
-    isDisabled: state.isDisabled,
-    getDropOperationForPoint(types, allowed, x, y) {
-      return getCollectionDropOperation(
-        registration,
-        targetFor(types, allowed, x, y),
-        types,
-        allowed,
-      );
+  const drop = useDropInternal(
+    {
+      ref,
+      isDisabled: state.isDisabled,
+      getDropOperationForPoint(types, allowed, x, y) {
+        return getCollectionDropOperation(
+          registration,
+          targetFor(types, allowed, x, y),
+          types,
+          allowed,
+        );
+      },
+      onDropEnter(event) {
+        if (isKeyboardDragging()) setDroppableTarget(state, ROOT_TARGET);
+        options.onDropEnter?.(collectionEvent(event, getDroppableTarget(state) ?? ROOT_TARGET));
+      },
+      onDropMove(event) {
+        options.onDropMove?.(collectionEvent(event, getDroppableTarget(state) ?? ROOT_TARGET));
+      },
+      onDropActivate(event) {
+        options.onDropActivate?.(collectionEvent(event, getDroppableTarget(state) ?? ROOT_TARGET));
+      },
+      onDropExit(event) {
+        options.onDropExit?.(collectionEvent(event, getDroppableTarget(state) ?? ROOT_TARGET));
+        setDroppableTarget(state, null);
+      },
+      onDrop(event) {
+        const target = isKeyboardDragging()
+          ? ROOT_TARGET
+          : (getDroppableTarget(state) ?? ROOT_TARGET);
+        dispatchCollectionDrop(registration, target, event);
+        setDroppableTarget(state, null);
+      },
     },
-    onDropEnter(event) {
-      options.onDropEnter?.(collectionEvent(event, getDroppableTarget(state) ?? ROOT_TARGET));
+    {
+      getOperation: (types, allowed) =>
+        getCollectionDropOperation(registration, ROOT_TARGET, types, allowed),
+      collection: { state, target: ROOT_TARGET },
+      onKeyDown: (event) => navigateCollectionDropTarget(state, ROOT_TARGET, event),
     },
-    onDropMove(event) {
-      options.onDropMove?.(collectionEvent(event, getDroppableTarget(state) ?? ROOT_TARGET));
-    },
-    onDropActivate(event) {
-      options.onDropActivate?.(collectionEvent(event, getDroppableTarget(state) ?? ROOT_TARGET));
-    },
-    onDropExit(event) {
-      options.onDropExit?.(collectionEvent(event, getDroppableTarget(state) ?? ROOT_TARGET));
-      setDroppableTarget(state, null);
-    },
-    onDrop(event) {
-      dispatchCollectionDrop(registration, getDroppableTarget(state) ?? ROOT_TARGET, event);
-      setDroppableTarget(state, null);
-    },
-  });
+  );
 
   useEffect(
     () => () => {
@@ -299,44 +425,17 @@ export function useDroppableCollection(
     [state],
   );
 
-  function moveWithKeyboardDelegate(event: TargetedKeyboardEvent<HTMLElement>) {
-    const currentTarget = getDroppableTarget(state);
-    const eventTarget = event.target instanceof HTMLElement ? event.target : null;
-    const eventKey = eventTarget?.dataset.dropKey;
-    if (!isKeyboardDragging() || (!eventKey && currentTarget?.type !== 'item')) return;
-    const key = eventKey ?? currentTarget!.key!;
-    let next: CollectionKey | null | undefined;
-    if (event.key === 'ArrowDown') next = options.keyboardDelegate.getKeyBelow?.(key);
-    else if (event.key === 'ArrowUp') next = options.keyboardDelegate.getKeyAbove?.(key);
-    else if (event.key === 'ArrowLeft') next = options.keyboardDelegate.getKeyLeftOf?.(key);
-    else if (event.key === 'ArrowRight') next = options.keyboardDelegate.getKeyRightOf?.(key);
-    else if (event.key === 'Home') next = options.keyboardDelegate.getFirstKey?.();
-    else if (event.key === 'End') next = options.keyboardDelegate.getLastKey?.();
-    else return;
-    if (next == null) return;
-    event.preventDefault();
-    setDroppableTarget(state, {
-      type: 'item',
-      key: next,
-      dropPosition:
-        (eventTarget?.dataset.dropPosition as DropTarget['dropPosition']) ??
-        currentTarget?.dropPosition ??
-        'on',
-    });
-    const element = [...(ref.current?.querySelectorAll<HTMLElement>('[data-drop-key]') ?? [])].find(
-      (candidate) => candidate.dataset.dropKey === String(next),
-    );
-    element?.focus();
-  }
-
   return {
     collectionProps: {
       ...drop.dropProps,
+      id,
       onKeyDown(event: TargetedKeyboardEvent<HTMLElement>) {
-        drop.dropProps.onKeyDown?.(event);
-        moveWithKeyboardDelegate(event);
         options.onKeyDown?.(event);
       },
     },
   };
+}
+
+function sameTargetOrNull(left: DropTarget | null, right: DropTarget) {
+  return !!left && sameTarget(left, right);
 }

@@ -148,12 +148,13 @@ describe('interaction primitives', () => {
 
     target.focus();
     await user.keyboard('{Shift>}{ArrowRight}{/Shift}');
+    // Like React Aria, keyboard moves are one unit; modifiers are reported for scaling.
     expect(onMove).toHaveBeenLastCalledWith(
-      expect.objectContaining({ deltaX: 10, deltaY: 0, pointerType: 'keyboard' }),
+      expect.objectContaining({ deltaX: 1, deltaY: 0, pointerType: 'keyboard', shiftKey: true }),
     );
   });
 
-  it('recognizes long presses and cancels when pointer movement exceeds tolerance', () => {
+  it('recognizes long presses and cancels when the pointer leaves the target', () => {
     vi.useFakeTimers();
     const onLongPress = vi.fn();
     function LongPressTarget() {
@@ -181,7 +182,7 @@ describe('interaction primitives', () => {
       pointerId: 2,
       pointerType: 'touch',
     });
-    fireEvent.pointerMove(target, { clientX: 20, clientY: 0, pointerId: 2, pointerType: 'touch' });
+    fireEvent.pointerLeave(target, { pointerId: 2, pointerType: 'touch' });
     vi.advanceTimersByTime(400);
     expect(onLongPress).toHaveBeenCalledTimes(1);
     vi.useRealTimers();

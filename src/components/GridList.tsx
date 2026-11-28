@@ -1,7 +1,14 @@
-import { createContext } from 'preact';
+import { createContext, toChildArray } from 'preact';
 import type { ComponentChildren, Ref } from 'preact';
 import type { JSX } from '../preactTypes';
-import { useContext, useEffect, useId, useMemo, useRef, useState } from 'preact/hooks';
+import { useContext, useEffect, useId, useRef, useState } from 'preact/hooks';
+import {
+  prefixSelectionManager,
+  useCollectionSelection,
+  type CollectionSelectionManager,
+  type DisabledBehavior,
+  type SelectionBehavior,
+} from '../collections/selection';
 import {
   useGridList,
   useGridListItem,
@@ -10,33 +17,48 @@ import {
 } from '../collections/useGridList';
 import type { SelectionMode } from '../collections/useListBox';
 import { mergeRefs } from '../utils/mergeRefs';
+import { mergeProps } from '../utils/mergeProps';
 
 interface GridContextValue {
   baseId: string;
   focusedKey?: string;
-  selectedKeys: Set<string>;
-  selectionMode: SelectionMode;
+  manager: CollectionSelectionManager;
   keyboardNavigationBehavior: 'arrow' | 'tab';
   isDisabled: boolean;
+  disabledBehavior: DisabledBehavior;
+  hasListAction: boolean;
   focus(key: string): void;
-  select(key: string): void;
   action(key: string): void;
 }
 
-const GridContext = createContext<GridContextValue | null>(null);
-const ItemContext = createContext<{ id: string; label: string; isDisabled: boolean } | null>(null);
+const GridContext = /* @__PURE__ */ createContext<GridContextValue | null>(null);
+const ItemContext = /* @__PURE__ */ createContext<{
+  id: string;
+  label: string;
+  isDisabled: boolean;
+} | null>(null);
 
 export interface GridListProps extends Omit<
   JSX.HTMLAttributes<HTMLDivElement>,
-  'aria-label' | 'aria-labelledby' | 'onChange'
+  'aria-label' | 'aria-labelledby' | 'autoFocus' | 'onChange'
 > {
-  children: ComponentChildren;
+  children?: ComponentChildren;
   selectionMode?: SelectionMode;
+  selectionBehavior?: SelectionBehavior;
   selectedKeys?: Iterable<string>;
   defaultSelectedKeys?: Iterable<string>;
+  disallowEmptySelection?: boolean;
+  disabledKeys?: Iterable<string>;
+  disabledBehavior?: DisabledBehavior;
   isDisabled?: boolean;
   keyboardNavigationBehavior?: 'arrow' | 'tab';
+  layout?: 'stack' | 'grid';
+  orientation?: 'horizontal' | 'vertical';
   shouldFocusWrap?: boolean;
+  escapeKeyBehavior?: 'clearSelection' | 'none';
+  disallowTypeAhead?: boolean;
+  autoFocus?: boolean | 'first' | 'last';
+  renderEmptyState?: () => ComponentChildren;
   elementRef?: Ref<HTMLDivElement>;
   'aria-label'?: string;
   'aria-labelledby'?: string;
@@ -47,71 +69,106 @@ export interface GridListProps extends Omit<
 export function GridList({
   children,
   selectionMode = 'single',
+  selectionBehavior,
   selectedKeys,
   defaultSelectedKeys,
+  disallowEmptySelection,
+  disabledKeys,
+  disabledBehavior,
   isDisabled = false,
   keyboardNavigationBehavior,
+  layout,
+  orientation,
   shouldFocusWrap,
+  escapeKeyBehavior,
+  disallowTypeAhead,
+  autoFocus,
+  renderEmptyState,
   elementRef,
   onSelectionChange,
   onAction,
+  id,
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledby,
   ...domProps
 }: GridListProps) {
   const localRef = useRef<HTMLDivElement>(null);
   const baseId = `preact-a11y-grid-${useId()}`;
-  const [uncontrolled, setUncontrolled] = useState(() => new Set(defaultSelectedKeys));
-  const selection = useMemo(
-    () => (selectedKeys === undefined ? uncontrolled : new Set(selectedKeys)),
-    [selectedKeys, uncontrolled],
-  );
+  const prefix = `${baseId}-row-`;
   const [focusedKey, setFocusedKey] = useState<string>();
-
-  function select(key: string) {
-    if (selectionMode === 'none' || isDisabled) return;
-    const next = new Set(selectionMode === 'single' ? [] : selection);
-    if (selectionMode === 'multiple' && next.has(key)) next.delete(key);
-    else next.add(key);
-    if (selectedKeys === undefined) setUncontrolled(next);
-    onSelectionChange?.(next);
-  }
+  const rows = () =>
+    Array.from(
+      localRef.current?.querySelectorAll<HTMLElement>('[role="row"][data-grid-key]') ?? [],
+    ).filter((row) => row.id.startsWith(prefix));
+  const manager = useCollectionSelection({
+    selectionMode,
+    selectionBehavior,
+    disallowEmptySelection,
+    selectedKeys,
+    defaultSelectedKeys,
+    onSelectionChange,
+    disabledKeys,
+    disabledBehavior,
+    isDisabled,
+    getKeys: () => rows().map((row) => row.dataset.gridKey!),
+    isItemDisabled: (key) =>
+      localRef.current?.ownerDocument.getElementById(`${prefix}${key}`)?.dataset.itemDisabled ===
+      'true',
+  });
+  const effectiveNavigation =
+    layout === 'grid' || orientation === 'horizontal'
+      ? 'tab'
+      : (keyboardNavigationBehavior ?? 'arrow');
 
   const context: GridContextValue = {
     baseId,
     focusedKey,
-    selectedKeys: selection,
-    selectionMode,
-    keyboardNavigationBehavior: keyboardNavigationBehavior ?? 'arrow',
+    manager,
+    keyboardNavigationBehavior: effectiveNavigation,
     isDisabled,
+    disabledBehavior: disabledBehavior ?? 'all',
+    hasListAction: Boolean(onAction),
     focus: setFocusedKey,
-    select,
     action: (key) => onAction?.(key),
   };
   const { gridProps } = useGridList(
     {
-      focusedKey: focusedKey ? `${baseId}-row-${focusedKey}` : undefined,
+      focusedKey: focusedKey ? `${prefix}${focusedKey}` : undefined,
       selectionMode,
+      selectionBehavior,
+      selectionManager: prefixSelectionManager(manager, prefix),
       isDisabled,
       keyboardNavigationBehavior,
+      layout,
+      orientation,
       shouldFocusWrap,
+      escapeKeyBehavior,
+      disallowEmptySelection,
+      disallowTypeAhead,
+      autoFocus,
+      id: id as string | undefined,
       'aria-label': ariaLabel,
       'aria-labelledby': ariaLabelledby,
-      onFocusedKeyChange: (id) => setFocusedKey(id.replace(`${baseId}-row-`, '')),
-      onSelectionAction: (id) => select(id.replace(`${baseId}-row-`, '')),
-      onAction: onAction ? (id) => onAction(id.replace(`${baseId}-row-`, '')) : undefined,
-      onClearSelection() {
-        const next = new Set<string>();
-        if (selectedKeys === undefined) setUncontrolled(next);
-        onSelectionChange?.(next);
-      },
+      onFocusedKeyChange: (domKey) => setFocusedKey(domKey.slice(prefix.length)),
+      onFocusedKeyClear: () => setFocusedKey(undefined),
     },
     localRef,
   );
+  const isEmpty = toChildArray(children).length === 0;
   return (
     <GridContext.Provider value={context}>
-      <div {...domProps} {...gridProps} ref={mergeRefs(localRef, elementRef)}>
-        {children}
+      <div
+        {...mergeProps<Record<string, unknown>>(
+          domProps as Record<string, unknown>,
+          gridProps as Record<string, unknown>,
+        )}
+        data-disabled={isDisabled || undefined}
+        data-empty={isEmpty || undefined}
+        data-layout={layout ?? 'stack'}
+        data-orientation={orientation ?? 'vertical'}
+        ref={mergeRefs(localRef, elementRef)}
+      >
+        {isEmpty ? renderEmptyState?.() : children}
       </div>
     </GridContext.Provider>
   );
@@ -123,6 +180,7 @@ export interface GridListItemProps extends Omit<JSX.HTMLAttributes<HTMLDivElemen
   textValue?: string;
   description?: ComponentChildren;
   isDisabled?: boolean;
+  onAction?: () => void;
   elementRef?: Ref<HTMLDivElement>;
 }
 
@@ -132,33 +190,47 @@ export function GridListItem({
   textValue,
   description,
   isDisabled = false,
+  onAction,
   elementRef,
   ...domProps
 }: GridListItemProps) {
   const context = useContext(GridContext);
   if (!context) throw new Error('GridListItem must be rendered inside <GridList>.');
+  const { manager } = context;
   const rowId = `${context.baseId}-row-${id}`;
   const localRef = useRef<HTMLDivElement>(null);
-  const disabled = context.isDisabled || isDisabled;
+  const disabled =
+    context.isDisabled ||
+    manager.isDisabled(id) ||
+    (isDisabled && context.disabledBehavior === 'all');
+  const hasAction = Boolean(onAction) || context.hasListAction;
+  const label = textValue ?? (typeof children === 'string' ? children : undefined);
   const result = useGridListItem({
     id: rowId,
     key: id,
-    isSelected: context.selectionMode === 'none' ? undefined : context.selectedKeys.has(id),
+    selectionManager: manager,
     isFocused: context.focusedKey === id,
     isDisabled: disabled,
+    textValue: label,
     descriptionId: description == null ? undefined : `${rowId}-description`,
-    onSelect: context.select,
-    onAction: context.action,
+    onAction: hasAction
+      ? () => {
+          onAction?.();
+          context.action(id);
+        }
+      : undefined,
     onFocus: context.focus,
   });
-  const label = textValue ?? (typeof children === 'string' ? children : id);
   useEffect(() => {
-    if (context.keyboardNavigationBehavior !== 'arrow' || !localRef.current) return;
+    if (!localRef.current) return;
     const elements = Array.from(
       localRef.current.querySelectorAll<HTMLElement>(
         'button, a[href], input, select, textarea, [tabindex]',
       ),
-    );
+    ).filter((element) => element !== localRef.current);
+    // Arrow navigation reaches children with the arrow keys, so they leave the tab order. With
+    // Tab navigation only the focused row's children stay tabbable, so Tab exits after them.
+    if (context.keyboardNavigationBehavior !== 'arrow' && !disabled && result.isFocused) return;
     const previous = elements.map((element) => element.getAttribute('tabindex'));
     elements.forEach((element) => element.setAttribute('tabindex', '-1'));
     return () => {
@@ -168,15 +240,20 @@ export function GridListItem({
         else element.setAttribute('tabindex', value);
       });
     };
-  }, [children, context.keyboardNavigationBehavior]);
+  }, [children, context.keyboardNavigationBehavior, disabled, result.isFocused]);
   return (
-    <ItemContext.Provider value={{ id, label, isDisabled: disabled }}>
+    <ItemContext.Provider value={{ id, label: label ?? id, isDisabled: disabled }}>
       <div
-        {...domProps}
-        {...result.rowProps}
+        {...mergeProps<Record<string, unknown>>(
+          domProps as Record<string, unknown>,
+          result.rowProps as Record<string, unknown>,
+        )}
+        data-disabled={disabled || undefined}
         data-focused={result.isFocused || undefined}
         data-grid-key={id}
+        data-item-disabled={isDisabled || undefined}
         data-selected={result.isSelected || undefined}
+        data-selection-mode={manager.selectionMode === 'none' ? undefined : manager.selectionMode}
         data-text-value={label}
         ref={mergeRefs(localRef, elementRef)}
       >
@@ -205,10 +282,13 @@ export function GridListSelectionCheckbox({
   if (!grid || !item)
     throw new Error('GridListSelectionCheckbox must be rendered inside <GridListItem>.');
   const { checkboxProps } = useGridListSelectionCheckbox({
-    isSelected: grid.selectedKeys.has(item.id),
-    isDisabled: item.isDisabled || grid.selectionMode === 'none',
+    isSelected: grid.manager.isSelected(item.id),
+    isDisabled: item.isDisabled || !grid.manager.canSelectItem(item.id),
     'aria-label': ariaLabel ?? `Select ${item.label}`,
-    onChange: () => grid.select(item.id),
+    onChange: () => {
+      grid.focus(item.id);
+      grid.manager.toggleSelection(item.id);
+    },
   });
   return <input {...domProps} {...checkboxProps} />;
 }

@@ -29,7 +29,8 @@ function textOffsetWithin(segment: Node, node: Node, offset: number): number {
   return range.toString().length;
 }
 
-function domPointToPosition(root: Element, node: Node, offset: number): TokenFieldPosition {
+/** Converts a DOM point inside the token field into a segment position. */
+export function domPointToPosition(root: Element, node: Node, offset: number): TokenFieldPosition {
   const children: Node[] = [...root.childNodes];
   if (!children.length) return { index: 0, offset: 0 };
   if (node === root) {
@@ -126,21 +127,60 @@ export function tokenFieldPositionToDOMRange(root: Element, position: TokenField
   return range;
 }
 
-/** Applies a token-field selection and optionally emits a document selectionchange event. */
+/** A directional selection, matching upstream's `{anchor, current}` selected-range shape. */
+export interface TokenFieldSelectedRange {
+  anchor: TokenFieldPosition;
+  current: TokenFieldPosition;
+}
+
+/**
+ * Applies a token-field selection and optionally emits a document selectionchange event.
+ * Accepts either `(root, start, end, fireEvent?)` or the upstream-compatible
+ * `(root, {anchor, current}, fireEvent?)`. The selection direction (anchor to focus) is preserved.
+ */
 export function setTokenFieldSelection(
   root: Element,
-  start: TokenFieldPosition,
-  end: TokenFieldPosition,
+  start: TokenFieldPosition | TokenFieldSelectedRange,
+  end?: TokenFieldPosition | boolean,
   fireEvent = false,
 ): void {
+  let anchor: TokenFieldPosition;
+  let focus: TokenFieldPosition;
+  if ('anchor' in start) {
+    anchor = start.anchor;
+    focus = start.current;
+    if (typeof end === 'boolean') fireEvent = end;
+  } else {
+    anchor = start;
+    focus = typeof end === 'object' ? end : start;
+  }
   const selection = root.ownerDocument.defaultView?.getSelection();
   if (!selection) return;
-  const startRange = tokenFieldPositionToDOMRange(root, start);
-  const endRange = tokenFieldPositionToDOMRange(root, end);
-  const range = root.ownerDocument.createRange();
-  range.setStart(startRange.startContainer, startRange.startOffset);
-  range.setEnd(endRange.startContainer, endRange.startOffset);
-  selection.removeAllRanges();
-  selection.addRange(range);
+  const [anchorNode, anchorOffset] = domPoint(root, anchor);
+  const [focusNode, focusOffset] = domPoint(root, focus);
+  if (typeof selection.setBaseAndExtent === 'function') {
+    selection.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+  } else {
+    const range = root.ownerDocument.createRange();
+    range.setStart(anchorNode, anchorOffset);
+    range.setEnd(focusNode, focusOffset);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
   if (fireEvent) root.ownerDocument.dispatchEvent(new Event('selectionchange'));
+}
+
+/** Returns the anchor and focus of the current selection as segment positions. */
+export function getSelectionDirection(
+  container: Element,
+): { anchor: TokenFieldPosition; focus: TokenFieldPosition } | null {
+  const selection = container.ownerDocument.defaultView?.getSelection();
+  if (!selection?.anchorNode || !selection.focusNode || selection.rangeCount === 0) return null;
+  if (!container.contains(selection.anchorNode) || !container.contains(selection.focusNode)) {
+    return null;
+  }
+  return {
+    anchor: domPointToPosition(container, selection.anchorNode, selection.anchorOffset),
+    focus: domPointToPosition(container, selection.focusNode, selection.focusOffset),
+  };
 }

@@ -1,7 +1,7 @@
 import { createContext } from 'preact';
 import type { ComponentChildren } from 'preact';
-import { useContext, useEffect, useMemo, useState } from 'preact/hooks';
-import { FocusScope } from './FocusScope';
+import { useContext, useLayoutEffect, useMemo, useState } from 'preact/hooks';
+import { FocusScope, type FocusScopeRestoreFocus } from './FocusScope';
 import { Portal } from './Portal';
 import { useUNSAFE_PortalContext } from './PortalProvider';
 
@@ -10,6 +10,12 @@ export interface OverlayProps {
   children: ComponentChildren;
   disableFocusManagement?: boolean;
   shouldContainFocus?: boolean;
+  /**
+   * Where focus goes when the overlay closes. Defaults to the element that was focused when the
+   * overlay opened. Pass a ref or function to choose another element.
+   */
+  restoreFocus?: FocusScopeRestoreFocus;
+  /** Whether the overlay is performing an exit animation; focus may then move outside. */
   isExiting?: boolean;
 }
 
@@ -18,7 +24,7 @@ interface OverlayContextValue {
   removeContain(): void;
 }
 
-const OverlayContext = createContext<OverlayContextValue | undefined>(undefined);
+const OverlayContext = /* @__PURE__ */ createContext<OverlayContextValue | undefined>(undefined);
 
 /** Renders an overlay into a Preact-native portal with optional focus containment/restoration. */
 export function Overlay(props: OverlayProps) {
@@ -41,7 +47,7 @@ export function Overlay(props: OverlayProps) {
   const contents = props.disableFocusManagement ? (
     props.children
   ) : (
-    <FocusScope contain={contain} restoreFocus>
+    <FocusScope contain={contain} restoreFocus={props.restoreFocus ?? true}>
       {props.children}
     </FocusScope>
   );
@@ -56,7 +62,7 @@ export function Overlay(props: OverlayProps) {
 /** Requests focus containment from the nearest Overlay. */
 export function useOverlayFocusContain() {
   const context = useContext(OverlayContext);
-  useEffect(() => {
+  useLayoutEffect(() => {
     context?.addContain();
     return () => context?.removeContain();
   }, [context]);

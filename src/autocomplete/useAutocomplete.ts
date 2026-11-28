@@ -4,9 +4,10 @@ import type {
   TargetedEvent,
   TargetedFocusEvent,
   TargetedKeyboardEvent,
+  TargetedMouseEvent,
   TargetedPointerEvent,
 } from '../preactTypes';
-import { useCallback } from 'preact/hooks';
+import { useCallback, useLayoutEffect, useRef } from 'preact/hooks';
 import { useId } from '../utils/useId';
 
 export interface AutocompleteNode {
@@ -46,14 +47,8 @@ export interface AutocompleteAria {
   filter?: (nodeTextValue: string, node: AutocompleteNode) => boolean;
 }
 
-const itemSelector = [
-  '[role="option"]',
-  '[role="menuitem"]',
-  '[role="menuitemcheckbox"]',
-  '[role="menuitemradio"]',
-  '[role="treeitem"]',
-  '[role="row"]',
-].join(',');
+const itemSelector =
+  '[role="option"],[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"],[role="treeitem"],[role="row"]';
 
 function isEnabled(element: HTMLElement) {
   return element.getAttribute('aria-disabled') !== 'true' && !element.hasAttribute('disabled');
@@ -84,6 +79,9 @@ export function useAutocomplete(
 ): AutocompleteAria {
   const collectionId = useId(props.id);
   const shouldUseVirtualFocus = !props.disableVirtualFocus;
+  // Set while typing forward: the first matching item receives virtual focus once the filtered
+  // collection has rendered.
+  const shouldFocusFirst = useRef(false);
 
   const setFocusedItem = useCallback(
     (item: HTMLElement | undefined) => {
@@ -102,31 +100,47 @@ export function useAutocomplete(
     state.setFocusedNodeId(null);
   }, [state]);
 
+  // After each render, apply a pending "focus first item" request and drop virtual focus that
+  // points at an item the filter removed.
+  useLayoutEffect(() => {
+    const collection = props.collectionRef.current;
+    if (!collection) return;
+    const items = collectionItems(collection, collectionId);
+    if (shouldFocusFirst.current) {
+      if (items[0]) {
+        shouldFocusFirst.current = false;
+        if (state.focusedNodeId !== items[0].id) setFocusedItem(items[0]);
+        return;
+      }
+      if (collection.querySelector(itemSelector)) shouldFocusFirst.current = false;
+    }
+    if (state.focusedNodeId != null && !items.some((item) => item.id === state.focusedNodeId)) {
+      state.setFocusedNodeId(null);
+    }
+  });
+
   const onInput = useCallback(
     (event: TargetedEvent<HTMLInputElement, Event>) => {
       const value = event.currentTarget.value;
-      state.setInputValue(value);
-      const inputType = (event as TargetedEvent<HTMLInputElement, InputEvent>).inputType;
-      if (inputType === 'insertText' && !props.disableAutoFocusFirst) {
-        queueMicrotask(() =>
-          setFocusedItem(collectionItems(props.collectionRef.current, collectionId)[0]),
-        );
+      const inputType = (event as TargetedEvent<HTMLInputElement, InputEvent>).inputType ?? '';
+      if (
+        (inputType === 'insertText' ||
+          inputType === 'insertCompositionText' ||
+          inputType === 'insertFromComposition') &&
+        !props.disableAutoFocusFirst
+      ) {
+        shouldFocusFirst.current = true;
       } else if (
         inputType.includes('insert') ||
         inputType.includes('delete') ||
         inputType.includes('history')
       ) {
+        shouldFocusFirst.current = false;
         clearVirtualFocus();
       }
+      state.setInputValue(value);
     },
-    [
-      clearVirtualFocus,
-      collectionId,
-      props.collectionRef,
-      props.disableAutoFocusFirst,
-      setFocusedItem,
-      state,
-    ],
+    [clearVirtualFocus, props.disableAutoFocusFirst, state],
   );
 
   const onKeyDown = useCallback(
@@ -136,26 +150,45 @@ export function useAutocomplete(
       const current = items.findIndex((item) => item.id === state.focusedNodeId);
       let next: HTMLElement | undefined;
 
-      if (event.key === 'ArrowDown') next = items[current + 1] ?? items[0];
-      else if (event.key === 'ArrowUp') next = items[current - 1] ?? items.at(-1);
-      else if (event.key === 'Home' || event.key === 'PageUp') next = items[0];
-      else if (event.key === 'End' || event.key === 'PageDown') next = items.at(-1);
-      else if (event.key === 'Enter' && current >= 0) {
-        event.preventDefault();
-        items[current]!.click();
-        return;
-      } else if (
-        event.key === 'Escape' ||
-        ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && current >= 0)
-      ) {
-        clearVirtualFocus();
-        return;
-      } else return;
-
-      if (next) {
-        event.preventDefault();
-        setFocusedItem(next);
+      switch (event.key) {
+        case 'ArrowDown':
+          next = current < 0 ? items[0] : (items[current + 1] ?? items[current]);
+          break;
+        case 'ArrowUp':
+          next = current < 0 ? items.at(-1) : (items[current - 1] ?? items[current]);
+          break;
+        case 'Home':
+        case 'End':
+          // Shift+Home/End without a focused item selects text in the input.
+          if (current < 0 && event.shiftKey) return;
+          next = event.key === 'Home' ? items[0] : items.at(-1);
+          break;
+        case 'PageUp':
+          next = items[0];
+          break;
+        case 'PageDown':
+          next = items.at(-1);
+          break;
+        case 'Enter':
+          if (current < 0) return;
+          event.preventDefault();
+          items[current]!.click();
+          return;
+        case 'Escape':
+          if (current >= 0) clearVirtualFocus();
+          return;
+        case 'ArrowLeft':
+        case 'ArrowRight':
+          // Move the text cursor; keep the collection's place but drop the active descendant.
+          if (current >= 0) clearVirtualFocus();
+          return;
+        default:
+          return;
       }
+
+      shouldFocusFirst.current = false;
+      event.preventDefault();
+      if (next) setFocusedItem(next);
     },
     [clearVirtualFocus, collectionId, props.collectionRef, setFocusedItem, state.focusedNodeId],
   );
@@ -187,6 +220,10 @@ export function useAutocomplete(
       'aria-labelledby': props['aria-labelledby'],
       shouldUseVirtualFocus,
       disallowTypeAhead: shouldUseVirtualFocus,
+      onMouseDown(event: TargetedMouseEvent<HTMLElement>) {
+        // Keep DOM focus in the input while interacting with the collection.
+        if (shouldUseVirtualFocus) event.preventDefault();
+      },
       onPointerDown(event: TargetedPointerEvent<HTMLElement>) {
         if (shouldUseVirtualFocus && event.pointerType !== 'touch') event.preventDefault();
       },

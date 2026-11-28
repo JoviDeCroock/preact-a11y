@@ -3,6 +3,7 @@ import type { Ref, VNode } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import type { DragItem } from './types';
 import type { DragPreviewRenderer } from './useDrag';
+import { cancelFrame, requestFrame } from '../utils/animationFrame';
 
 export interface DragPreviewProps {
   children: (items: DragItem[]) => VNode | { element: VNode; x: number; y: number } | null;
@@ -23,7 +24,7 @@ export function DragPreview({ children, previewRef }: DragPreviewProps) {
     let frame: number | undefined;
     let mount: HTMLDivElement | undefined;
     const renderer: DragPreviewRenderer = (items, callback) => {
-      if (frame !== undefined) cancelAnimationFrame(frame);
+      if (frame !== undefined) cancelFrame(frame);
       if (mount) render(null, mount);
       mount?.remove();
       const result = childrenRef.current(items);
@@ -44,7 +45,7 @@ export function DragPreview({ children, previewRef }: DragPreviewProps) {
       document.body.append(mount);
       render(rendered, mount);
       callback(mount, x, y);
-      frame = requestAnimationFrame(() => {
+      frame = requestFrame(() => {
         if (mount) render(null, mount);
         mount?.remove();
         mount = undefined;
@@ -53,7 +54,7 @@ export function DragPreview({ children, previewRef }: DragPreviewProps) {
     setRef(previewRef, renderer);
     return () => {
       setRef(previewRef, null);
-      if (frame !== undefined) cancelAnimationFrame(frame);
+      if (frame !== undefined) cancelFrame(frame);
       if (mount) render(null, mount);
       mount?.remove();
     };

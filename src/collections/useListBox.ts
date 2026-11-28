@@ -1,107 +1,119 @@
-import type { JSX, RefObject, TargetedKeyboardEvent } from '../preactTypes';
-import { useEffect, useRef } from 'preact/hooks';
+/*
+ * Copyright 2020 Adobe. All rights reserved.
+ * Licensed under the Apache License, Version 2.0. See LICENSE.
+ * Modified by JoviDeCroock for Preact A11y in 2026.
+ */
 
-export type SelectionMode = 'none' | 'single' | 'multiple';
+import type { JSX, RefObject, TargetedKeyboardEvent } from '../preactTypes';
+import { mergeProps } from '../utils/mergeProps';
+import type { CollectionSelectionManager, SelectionBehavior, SelectionMode } from './selection';
+import { useCollectionNavigation } from './useCollectionNavigation';
+import { pressFocusedItem, useSelectableItem } from './useSelectableItem';
+
+export type { SelectionMode } from './selection';
 
 export interface AriaListBoxProps {
+  /** Key (`data-key`, which should equal the option's DOM id) of the focused option. */
   focusedKey?: string;
-  autoFocus?: 'first' | 'last';
+  autoFocus?: boolean | 'first' | 'last';
   selectionMode?: SelectionMode;
+  /** How pointer and focus interactions select options. Defaults to `toggle`. */
+  selectionBehavior?: SelectionBehavior;
+  /**
+   * Selection state contract. When provided, the listbox implements React Aria's full selection
+   * model (range selection, select all, Escape to clear, selection follows focus, ...).
+   */
+  selectionManager?: CollectionSelectionManager;
   orientation?: 'horizontal' | 'vertical';
+  /** Grid layouts navigate spatially with the arrow keys. */
+  layout?: 'stack' | 'grid';
   isDisabled?: boolean;
   shouldUseVirtualFocus?: boolean;
+  shouldFocusWrap?: boolean;
+  /** Whether selection should follow focus. Defaults to true for `selectionBehavior="replace"`. */
+  selectOnFocus?: boolean;
   disallowTypeAhead?: boolean;
+  disallowEmptySelection?: boolean;
+  disallowSelectAll?: boolean;
+  escapeKeyBehavior?: 'clearSelection' | 'none';
+  id?: string;
   'aria-label'?: string;
   'aria-labelledby'?: string;
+  'aria-describedby'?: string;
   onFocusedKeyChange?: (key: string) => void;
+  /** Called when the focused option is removed and no other option can receive focus. */
+  onFocusedKeyClear?: () => void;
+  /** Legacy Space/Enter handler, used when no `selectionManager` is provided. */
   onSelectionAction?: (key: string) => void;
+  /** Legacy Escape handler, used when no `selectionManager` is provided. */
+  onClearSelection?: () => void;
 }
 
-function enabledOptions(element: HTMLElement): HTMLElement[] {
-  return Array.from(element.querySelectorAll<HTMLElement>('[role="option"]')).filter(
-    (option) => option.getAttribute('aria-disabled') !== 'true',
-  );
-}
+const optionSelector = '[role="option"]';
 
 export function useListBox(props: AriaListBoxProps, ref: RefObject<HTMLElement>) {
-  const search = useRef('');
-  const lastTypeTime = useRef(0);
   const orientation = props.orientation ?? 'vertical';
-  const selectionMode = props.selectionMode ?? 'single';
+  const manager = props.selectionManager;
+  const selectionMode = manager?.selectionMode ?? props.selectionMode ?? 'single';
 
-  useEffect(() => {
-    if (props.autoFocus) ref.current?.focus();
-  }, [props.autoFocus, ref]);
+  const getItems = () =>
+    Array.from(ref.current?.querySelectorAll<HTMLElement>(optionSelector) ?? []).filter(
+      (option) => option.dataset.key,
+    );
+  const getItem = (key: string | undefined) =>
+    key == null ? undefined : getItems().find((option) => option.dataset.key === key);
 
-  function focusOption(option: HTMLElement | undefined) {
-    const key = option?.dataset.key;
-    if (!key) return;
-    props.onFocusedKeyChange?.(key);
-    option.scrollIntoView?.({ block: 'nearest' });
-  }
+  const navigation = useCollectionNavigation({
+    ref,
+    getItems,
+    getKey: (option) => option.dataset.key,
+    getTextValue: (option) => (option.dataset.textValue ?? option.textContent ?? '').trim(),
+    focusedKey: props.focusedKey,
+    onFocusedKeyChange: props.onFocusedKeyChange,
+    onFocusedKeyClear: props.onFocusedKeyClear,
+    selectionManager: manager,
+    orientation,
+    layout: props.layout,
+    shouldFocusWrap: props.shouldFocusWrap,
+    selectOnFocus:
+      props.selectOnFocus ??
+      (manager ? (props.selectionBehavior ?? manager.selectionBehavior) === 'replace' : false),
+    disallowSelectAll: props.disallowSelectAll,
+    disallowEmptySelection: props.disallowEmptySelection,
+    escapeKeyBehavior: props.escapeKeyBehavior,
+    onClearSelection: props.onClearSelection,
+    disallowTypeAhead: props.disallowTypeAhead,
+    autoFocus: props.autoFocus,
+    shouldUseVirtualFocus: props.shouldUseVirtualFocus,
+  });
 
   function onKeyDown(event: TargetedKeyboardEvent<HTMLElement>) {
     if (props.isDisabled || !ref.current) return;
-    const options = enabledOptions(ref.current);
-    const current = options.findIndex((option) => option.dataset.key === props.focusedKey);
-    const previousKey = orientation === 'vertical' ? 'ArrowUp' : 'ArrowLeft';
-    const nextKey = orientation === 'vertical' ? 'ArrowDown' : 'ArrowRight';
-
-    if (event.key === previousKey) {
+    if (navigation.onKeyDown(event)) return;
+    if ((event.key === 'Enter' || event.key === ' ') && props.focusedKey) {
+      if (pressFocusedItem(getItem(props.focusedKey), event)) return;
+      if (manager || event.isComposing) return;
       event.preventDefault();
-      focusOption(options[Math.max(0, current - 1)] ?? options[0]);
-    } else if (event.key === nextKey) {
-      event.preventDefault();
-      focusOption(options[Math.min(options.length - 1, current + 1)] ?? options[0]);
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      focusOption(options[0]);
-    } else if (event.key === 'End') {
-      event.preventDefault();
-      focusOption(options.at(-1));
-    } else if ((event.key === 'Enter' || event.key === ' ') && props.focusedKey) {
-      event.preventDefault();
+      if (event.repeat) return;
       props.onSelectionAction?.(props.focusedKey);
-    } else if (
-      !props.disallowTypeAhead &&
-      event.key.length === 1 &&
-      !event.altKey &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.isComposing
-    ) {
-      const now = performance.now();
-      search.current = now - lastTypeTime.current > 500 ? event.key : search.current + event.key;
-      lastTypeTime.current = now;
-      const query = search.current.toLocaleLowerCase();
-      const start = Math.max(0, current + 1);
-      const ordered = [...options.slice(start), ...options.slice(0, start)];
-      const match = ordered.find((option) =>
-        option.textContent?.trim().toLocaleLowerCase().startsWith(query),
-      );
-      if (match) {
-        event.preventDefault();
-        focusOption(match);
-      }
     }
   }
 
   return {
     listBoxProps: {
+      id: props.id,
       role: 'listbox' as const,
       tabIndex: props.isDisabled ? undefined : props.shouldUseVirtualFocus ? -1 : 0,
       'aria-activedescendant': props.focusedKey,
       'aria-disabled': props.isDisabled || undefined,
       'aria-label': props['aria-label'],
       'aria-labelledby': props['aria-labelledby'],
+      'aria-describedby': props['aria-describedby'],
       'aria-multiselectable': selectionMode === 'multiple' || undefined,
       'aria-orientation': orientation,
       onKeyDown,
-      onFocus() {
-        if (!props.focusedKey) {
-          const options = enabledOptions(ref.current!);
-          focusOption(props.autoFocus === 'last' ? options.at(-1) : options[0]);
-        }
+      onFocus(event) {
+        if (!props.isDisabled) navigation.onFocus(event);
       },
     } satisfies JSX.HTMLAttributes<HTMLElement>,
   };
@@ -113,23 +125,63 @@ export interface AriaOptionProps {
   isSelected?: boolean;
   isFocused?: boolean;
   isDisabled?: boolean;
+  /** Selection state contract shared with the listbox. */
+  selectionManager?: CollectionSelectionManager;
+  /** The listbox's selection mode, used when no `selectionManager` is provided. */
+  selectionMode?: SelectionMode;
+  /**
+   * With a `selectionManager`, the option's action (Enter, click when not selecting, double click
+   * in `replace` mode). Without one, called for any press (legacy behavior).
+   */
   onAction?: (key: string) => void;
+  /** Called when a press or hover should focus this option. */
   onFocus?: (key: string) => void;
+  /** Whether hovering the option moves focus to it. Defaults to true. */
+  shouldFocusOnHover?: boolean;
+  textValue?: string;
+  labelId?: string;
+  descriptionId?: string;
+  'aria-label'?: string;
+  /** 1-based position, for virtualized collections. */
+  posInSet?: number;
+  setSize?: number;
 }
 
 export function useOption(props: AriaOptionProps) {
+  const manager = props.selectionManager;
+  const isDisabled = Boolean(props.isDisabled) || Boolean(manager?.isDisabled(props.key));
+  const selected = props.isSelected ?? manager?.isSelected(props.key);
+  const isSelected = selected ?? false;
+  const selectionMode = manager?.selectionMode ?? props.selectionMode;
+  const item = useSelectableItem({
+    key: props.key,
+    selectionManager: manager,
+    isDisabled,
+    onAction: props.onAction ? () => props.onAction!(props.key) : undefined,
+    onFocus: () => props.onFocus?.(props.key),
+  });
   return {
-    optionProps: {
+    optionProps: mergeProps<Record<string, unknown>>(item.itemProps as Record<string, unknown>, {
       id: props.id,
       role: 'option' as const,
-      'aria-disabled': props.isDisabled || undefined,
-      'aria-selected': props.isSelected,
-      onClick() {
-        if (!props.isDisabled) props.onAction?.(props.key);
-      },
+      'aria-disabled': isDisabled || undefined,
+      'aria-selected': selectionMode === 'none' ? undefined : selected,
+      'aria-label': props['aria-label'],
+      'aria-labelledby': props.labelId,
+      'aria-describedby': props.descriptionId,
+      'aria-posinset': props.posInSet,
+      'aria-setsize': props.setSize,
+      'data-text-value': props.textValue,
       onPointerMove() {
-        if (!props.isDisabled) props.onFocus?.(props.key);
+        if (!isDisabled && props.shouldFocusOnHover !== false) props.onFocus?.(props.key);
       },
-    } satisfies JSX.HTMLAttributes<HTMLElement>,
+    }) as JSX.HTMLAttributes<HTMLElement>,
+    labelProps: { id: props.labelId },
+    descriptionProps: { id: props.descriptionId },
+    isSelected,
+    isDisabled,
+    isFocused: props.isFocused ?? false,
+    allowsSelection: item.allowsSelection,
+    hasAction: item.hasAction,
   };
 }

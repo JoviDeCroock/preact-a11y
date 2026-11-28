@@ -1,0 +1,667 @@
+/*
+ * Ported from React Aria's ariaHideOutside tests.
+ * Copyright 2020 Adobe. All rights reserved.
+ * Licensed under the Apache License, Version 2.0. See LICENSE.
+ * Modified by JoviDeCroock for Preact A11y in 2026.
+ */
+// @ts-nocheck -- ported JavaScript test cases.
+
+import { act, render, waitFor } from '@testing-library/preact';
+import { useRef, useState } from 'preact/hooks';
+import { describe, expect, it } from 'vitest';
+import { ariaHideOutside, keepVisible } from '../src/overlays/ariaHideOutside';
+
+describe('ariaHideOutside', function () {
+  it('should hide everything except the provided element [button]', function () {
+    let { getByRole, getAllByRole } = render(
+      <>
+        <input type="checkbox" />
+        <button>Button</button>
+        <input type="checkbox" />
+      </>,
+    );
+
+    let checkboxes = getAllByRole('checkbox');
+    let button = getByRole('button');
+
+    let revert = ariaHideOutside([button]);
+
+    expect(checkboxes[0]).toHaveAttribute('aria-hidden', 'true');
+    expect(checkboxes[1]).toHaveAttribute('aria-hidden', 'true');
+    expect(button).not.toHaveAttribute('aria-hidden');
+
+    expect(() => getAllByRole('checkbox')).toThrow();
+    expect(() => getByRole('button')).not.toThrow();
+
+    revert();
+
+    expect(checkboxes[0]).not.toHaveAttribute('aria-hidden');
+    expect(checkboxes[1]).not.toHaveAttribute('aria-hidden');
+    expect(button).not.toHaveAttribute('aria-hidden');
+
+    expect(() => getAllByRole('checkbox')).not.toThrow();
+    expect(() => getByRole('button')).not.toThrow();
+  });
+
+  it('should hide everything except multiple elements', function () {
+    let { getByRole, getAllByRole, queryByRole, queryAllByRole } = render(
+      <>
+        <input type="checkbox" />
+        <button>Button</button>
+        <input type="checkbox" />
+      </>,
+    );
+
+    let checkboxes = getAllByRole('checkbox');
+    let button = getByRole('button');
+
+    let revert = ariaHideOutside(checkboxes);
+
+    expect(checkboxes[0]).not.toHaveAttribute('aria-hidden', 'true');
+    expect(checkboxes[1]).not.toHaveAttribute('aria-hidden', 'true');
+    expect(button).toHaveAttribute('aria-hidden');
+
+    expect(queryAllByRole('checkbox')).not.toBeNull();
+    expect(queryByRole('button')).toBeNull();
+
+    revert();
+
+    expect(checkboxes[0]).not.toHaveAttribute('aria-hidden');
+    expect(checkboxes[1]).not.toHaveAttribute('aria-hidden');
+    expect(button).not.toHaveAttribute('aria-hidden');
+
+    expect(() => getAllByRole('checkbox')).not.toThrow();
+    expect(() => getByRole('button')).not.toThrow();
+  });
+
+  it('should not traverse into an already hidden container', function () {
+    let { getByRole, getAllByRole } = render(
+      <>
+        <div>
+          <input type="checkbox" />
+        </div>
+        <button>Button</button>
+        <input type="checkbox" />
+      </>,
+    );
+
+    let checkboxes = getAllByRole('checkbox');
+    let button = getByRole('button');
+
+    let revert = ariaHideOutside([button]);
+
+    expect(checkboxes[0].parentElement).toHaveAttribute('aria-hidden', 'true');
+    expect(checkboxes[1]).toHaveAttribute('aria-hidden', 'true');
+    expect(button).not.toHaveAttribute('aria-hidden');
+
+    expect(() => getAllByRole('checkbox')).toThrow();
+    expect(() => getByRole('button')).not.toThrow();
+
+    revert();
+
+    expect(checkboxes[0].parentElement).not.toHaveAttribute('aria-hidden');
+    expect(checkboxes[1]).not.toHaveAttribute('aria-hidden');
+    expect(button).not.toHaveAttribute('aria-hidden');
+
+    expect(() => getAllByRole('checkbox')).not.toThrow();
+    expect(() => getByRole('button')).not.toThrow();
+  });
+
+  it('should not overwrite an existing aria-hidden prop', function () {
+    let { getByRole, getAllByRole } = render(
+      <>
+        <input type="checkbox" aria-hidden="true" />
+        <button>Button</button>
+        <input type="checkbox" />
+      </>,
+    );
+
+    let checkboxes = getAllByRole('checkbox');
+    let button = getByRole('button');
+
+    let revert = ariaHideOutside([button]);
+
+    expect(checkboxes).toHaveLength(1);
+    expect(checkboxes[0]).toHaveAttribute('aria-hidden', 'true');
+    expect(button).not.toHaveAttribute('aria-hidden');
+
+    expect(() => getAllByRole('checkbox')).toThrow();
+    expect(() => getByRole('button')).not.toThrow();
+
+    revert();
+
+    checkboxes = getAllByRole('checkbox');
+    expect(checkboxes).toHaveLength(1);
+    expect(checkboxes[0]).not.toHaveAttribute('aria-hidden');
+    expect(button).not.toHaveAttribute('aria-hidden');
+
+    expect(() => getAllByRole('checkbox')).not.toThrow();
+    expect(() => getByRole('button')).not.toThrow();
+  });
+
+  it('should handle when a new element is added outside while active', async function () {
+    let Test = (props) => (
+      <>
+        {props.show && <input type="checkbox" />}
+        <button>Button</button>
+        {props.show && <input type="checkbox" />}
+      </>
+    );
+
+    let { getByRole, getAllByRole, rerender } = render(<Test />);
+
+    let button = getByRole('button');
+    expect(() => getAllByRole('checkbox')).toThrow();
+
+    let revert = ariaHideOutside([button]);
+
+    rerender(<Test show />);
+
+    // MutationObserver is async
+    await waitFor(() => expect(() => getAllByRole('checkbox')).toThrow());
+    expect(() => getByRole('button')).not.toThrow();
+
+    revert();
+
+    expect(getAllByRole('checkbox')).toHaveLength(2);
+  });
+
+  it('should handle when a new element is added to an already hidden container', async function () {
+    let Test = (props) => (
+      <>
+        <div data-testid="test">{props.show && <input type="checkbox" />}</div>
+        <button>Button</button>
+        {props.show && <input type="checkbox" />}
+      </>
+    );
+
+    let { getByRole, getAllByRole, getByTestId, rerender } = render(<Test />);
+
+    let button = getByRole('button');
+    let test = getByTestId('test');
+    expect(() => getAllByRole('checkbox')).toThrow();
+
+    let revert = ariaHideOutside([button]);
+
+    expect(test).toHaveAttribute('aria-hidden');
+
+    rerender(<Test show />);
+
+    // MutationObserver is async
+    await waitFor(() => expect(() => getAllByRole('checkbox')).toThrow());
+    expect(() => getByRole('button')).not.toThrow();
+
+    let checkboxes = getAllByRole('checkbox', { hidden: true });
+    expect(test).toHaveAttribute('aria-hidden');
+    expect(checkboxes[0]).not.toHaveAttribute('aria-hidden');
+    expect(checkboxes[1]).toHaveAttribute('aria-hidden', 'true');
+
+    revert();
+
+    expect(getAllByRole('checkbox')).toHaveLength(2);
+  });
+
+  it('should handle when a new element is added along with a top layer element', async function () {
+    let Test = (props) => (
+      <>
+        <button>Button</button>
+        {props.show && (
+          <div>
+            <div role="alert" data-react-aria-top-layer="true">
+              Top layer
+            </div>
+            <input type="checkbox" />
+          </div>
+        )}
+      </>
+    );
+
+    let { getByRole, queryByRole, getAllByRole, rerender } = render(<Test />);
+
+    let button = getByRole('button');
+    expect(queryByRole('checkbox')).toBeNull();
+
+    let revert = ariaHideOutside([button]);
+
+    rerender(<Test show />);
+
+    // MutationObserver is async
+    await waitFor(() => queryByRole('checkbox') == null);
+    expect(queryByRole('button')).not.toBeNull();
+    expect(getByRole('alert')).toHaveTextContent('Top layer');
+
+    revert();
+
+    expect(getAllByRole('checkbox')).toHaveLength(1);
+  });
+
+  it('should recognize dynamically added top layer element with data-react-aria-top-layer="" (attribute presence)', async function () {
+    let Test = (props) => (
+      <>
+        <button>Button</button>
+        {props.show && (
+          <>
+            <div role="status" data-react-aria-top-layer="">
+              Top layer (empty attr)
+            </div>
+            <input type="checkbox" />
+          </>
+        )}
+      </>
+    );
+
+    let { getByRole, getAllByRole, rerender } = render(<Test />);
+
+    let button = getByRole('button');
+    let revert = ariaHideOutside([button]);
+
+    rerender(<Test show />);
+
+    // MutationObserver is async
+    await Promise.resolve();
+    expect(getByRole('status')).not.toHaveAttribute('aria-hidden');
+    expect(getByRole('checkbox', { hidden: true })).toHaveAttribute('aria-hidden', 'true');
+
+    revert();
+    expect(getAllByRole('checkbox')).toHaveLength(1);
+  });
+
+  it('should handle when a new element is added inside a target element', async function () {
+    let Test = (props) => (
+      <>
+        <input type="checkbox" />
+        <div data-testid="test">
+          <button>Button</button>
+          {props.show && <input type="radio" />}
+        </div>
+        <input type="checkbox" />
+      </>
+    );
+
+    let { queryByRole, getByRole, getAllByRole, getByTestId, rerender } = render(<Test />);
+
+    let test = getByTestId('test');
+    let revert = ariaHideOutside([test]);
+
+    expect(() => getAllByRole('checkbox')).toThrow();
+    expect(queryByRole('radio')).toBeNull();
+    expect(queryByRole('button')).not.toBeNull();
+    expect(() => getByTestId('test')).not.toThrow();
+
+    rerender(<Test show />);
+
+    // Wait for mutation observer tick
+    await Promise.resolve();
+    expect(() => getAllByRole('checkbox')).toThrow();
+    expect(() => getByRole('radio')).not.toThrow();
+    expect(() => getByRole('button')).not.toThrow();
+    expect(() => getByTestId('test')).not.toThrow();
+
+    revert();
+
+    expect(() => getAllByRole('checkbox')).not.toThrow();
+    expect(() => getByRole('radio')).not.toThrow();
+    expect(() => getByRole('button')).not.toThrow();
+    expect(() => getByTestId('test')).not.toThrow();
+  });
+
+  it('should handle when a new element is added and then reparented', async function () {
+    let Test = () => {
+      const ref = useRef(null);
+      const mutate = () => {
+        let parent = document.createElement('ul');
+        let child = document.createElement('li');
+        ref.current.append(parent);
+        parent.appendChild(child);
+        parent.remove(); // this results in a mutation record for a disconnected ul with a connected li (through the new ul parent) in `addedNodes`
+        let newParent = document.createElement('ul');
+        newParent.appendChild(child);
+        ref.current.append(newParent);
+      };
+
+      return (
+        <>
+          <div data-testid="test" ref={ref}>
+            <button onClick={mutate}>Mutate</button>
+          </div>
+        </>
+      );
+    };
+
+    let { queryByRole, getAllByRole, getByTestId } = render(<Test />);
+
+    let revert = ariaHideOutside([getByTestId('test')]);
+
+    queryByRole('button').click();
+    await Promise.resolve(); // Wait for mutation observer tick
+
+    expect(getAllByRole('listitem')).toHaveLength(1);
+
+    revert();
+  });
+
+  it('should handle when a new element is added and then reparented to a hidden container', async function () {
+    let Test = () => {
+      const ref = useRef(null);
+      const mutate = () => {
+        let parent = document.createElement('ul');
+        let child = document.createElement('li');
+        ref.current.append(parent);
+        parent.appendChild(child);
+        parent.remove(); // this results in a mutation record for a disconnected ul with a connected li (through the new ul parent) in `addedNodes`
+        let newParent = document.createElement('ul');
+        newParent.appendChild(child);
+        ref.current.append(newParent);
+      };
+
+      return (
+        <>
+          <div data-testid="test">
+            <button onClick={mutate}>Mutate</button>
+          </div>
+          <div data-testid="sibling" ref={ref} />
+        </>
+      );
+    };
+
+    let { queryByRole, queryAllByRole, getByTestId } = render(<Test />);
+
+    let revert = ariaHideOutside([getByTestId('test')]);
+
+    queryByRole('button').click();
+    await Promise.resolve(); // Wait for mutation observer tick
+
+    expect(queryAllByRole('listitem')).toHaveLength(0);
+
+    revert();
+  });
+
+  it('work when called multiple times', function () {
+    let { getByRole, getAllByRole } = render(
+      <>
+        <input type="checkbox" />
+        <input type="radio" />
+        <button>Button</button>
+        <input type="radio" />
+        <input type="checkbox" />
+      </>,
+    );
+
+    let radios = getAllByRole('radio');
+    let button = getByRole('button');
+
+    let revert1 = ariaHideOutside([button, ...radios]);
+
+    expect(() => getAllByRole('checkbox')).toThrow();
+    expect(() => getAllByRole('radio')).not.toThrow();
+    expect(() => getByRole('button')).not.toThrow();
+
+    let revert2 = ariaHideOutside([button]);
+
+    expect(() => getAllByRole('checkbox')).toThrow();
+    expect(() => getAllByRole('radio')).toThrow();
+    expect(() => getByRole('button')).not.toThrow();
+
+    revert2();
+
+    expect(() => getAllByRole('checkbox')).toThrow();
+    expect(() => getAllByRole('radio')).not.toThrow();
+    expect(() => getByRole('button')).not.toThrow();
+
+    revert1();
+
+    expect(() => getAllByRole('checkbox')).not.toThrow();
+    expect(() => getAllByRole('radio')).not.toThrow();
+    expect(() => getByRole('button')).not.toThrow();
+  });
+
+  it('work when called multiple times and restored out of order', function () {
+    let { getByRole, getAllByRole } = render(
+      <>
+        <input type="checkbox" />
+        <input type="radio" />
+        <button>Button</button>
+        <input type="radio" />
+        <input type="checkbox" />
+      </>,
+    );
+
+    let radios = getAllByRole('radio');
+    let button = getByRole('button');
+
+    let revert1 = ariaHideOutside([button, ...radios]);
+
+    expect(() => getAllByRole('checkbox')).toThrow();
+    expect(() => getAllByRole('radio')).not.toThrow();
+    expect(() => getByRole('button')).not.toThrow();
+
+    let revert2 = ariaHideOutside([button]);
+
+    expect(() => getAllByRole('checkbox')).toThrow();
+    expect(() => getAllByRole('radio')).toThrow();
+    expect(() => getByRole('button')).not.toThrow();
+
+    revert1();
+
+    expect(() => getAllByRole('checkbox')).toThrow();
+    expect(() => getAllByRole('radio')).toThrow();
+    expect(() => getByRole('button')).not.toThrow();
+
+    revert2();
+
+    expect(() => getAllByRole('checkbox')).not.toThrow();
+    expect(() => getAllByRole('radio')).not.toThrow();
+    expect(() => getByRole('button')).not.toThrow();
+  });
+
+  it('should hide everything except the provided element [row]', function () {
+    let { getAllByRole, getByTestId } = render(
+      <div role="grid">
+        <div role="row">
+          <div role="gridcell">
+            <span data-testid="test-span">Cell 1</span>
+          </div>
+        </div>
+        <div role="row">
+          <div role="gridcell">Cell 2</div>
+        </div>
+      </div>,
+    );
+
+    let cells = getAllByRole('gridcell');
+    let rows = getAllByRole('row');
+    let span = getByTestId('test-span');
+
+    let revert = ariaHideOutside([rows[1]]);
+
+    // Applies aria-hidden to the row and cell despite recursive nature of aria-hidden
+    // for https://bugs.webkit.org/show_bug.cgi?id=222623
+    expect(rows[0]).toHaveAttribute('aria-hidden', 'true');
+    expect(cells[0]).toHaveAttribute('aria-hidden', 'true');
+    expect(span).not.toHaveAttribute('aria-hidden');
+    expect(rows[1]).not.toHaveAttribute('aria-hidden', 'true');
+    expect(cells[1]).not.toHaveAttribute('aria-hidden', 'true');
+
+    revert();
+
+    expect(rows[0]).not.toHaveAttribute('aria-hidden', 'true');
+    expect(cells[0]).not.toHaveAttribute('aria-hidden', 'true');
+    expect(rows[1]).not.toHaveAttribute('aria-hidden', 'true');
+    expect(cells[1]).not.toHaveAttribute('aria-hidden', 'true');
+    expect(span).not.toHaveAttribute('aria-hidden');
+  });
+
+  it('should unhide after item reorder', async function () {
+    function Item(props) {
+      return (
+        <div role="presentation">
+          <div data-testid={props.testid} role="row">
+            <div role="gridcell" />
+          </div>
+        </div>
+      );
+    }
+
+    function Test() {
+      let [count, setCount] = useState(0);
+      let items = ['row1', 'row2', 'row3', 'row4', 'row5'];
+      if (count === 1) {
+        items = ['row2', 'row1', 'row3', 'row4', 'row5'];
+      } else if (count === 2) {
+        items = ['row2', 'row3', 'row1', 'row4', 'row5'];
+      }
+
+      return (
+        <>
+          <button onClick={() => setCount((old) => old + 1)}>press</button>
+          {items.map((item) => (
+            <Item testid={item} key={item} />
+          ))}
+        </>
+      );
+    }
+
+    let { getByRole, getByTestId } = render(<Test />);
+
+    let button = getByRole('button');
+    let row = getByTestId('row1');
+    let revert = ariaHideOutside([button]);
+
+    act(() => button.click());
+    await Promise.resolve();
+    act(() => button.click());
+    await Promise.resolve();
+    revert();
+    expect(row.parentElement).not.toHaveAttribute('aria-hidden', 'true');
+  });
+});
+
+describe('ariaHideOutside (preact-a11y extensions)', function () {
+  it('restores the previous aria-hidden value of elements it hid', function () {
+    let outside = document.createElement('div');
+    outside.setAttribute('aria-hidden', 'false');
+    let target = document.createElement('div');
+    document.body.append(outside, target);
+
+    let revert = ariaHideOutside([target]);
+    expect(outside).toHaveAttribute('aria-hidden', 'true');
+    revert();
+    expect(outside).toHaveAttribute('aria-hidden', 'false');
+    // Reverting twice is a no-op.
+    revert();
+    expect(outside).toHaveAttribute('aria-hidden', 'false');
+    outside.remove();
+    target.remove();
+  });
+
+  it('keeps live announcers and preact-a11y top layer elements visible', function () {
+    let announcer = document.createElement('div');
+    announcer.dataset.liveAnnouncer = 'true';
+    let toasts = document.createElement('section');
+    toasts.setAttribute('data-preact-a11y-top-layer', '');
+    let other = document.createElement('div');
+    let target = document.createElement('div');
+    document.body.append(announcer, toasts, other, target);
+
+    let revert = ariaHideOutside([target]);
+    expect(announcer).not.toHaveAttribute('aria-hidden');
+    expect(toasts).not.toHaveAttribute('aria-hidden');
+    expect(other).toHaveAttribute('aria-hidden', 'true');
+    revert();
+    expect(other).not.toHaveAttribute('aria-hidden');
+    for (let node of [announcer, toasts, other, target]) node.remove();
+  });
+
+  it('keeps dynamically added top layer elements visible', async function () {
+    let target = document.createElement('div');
+    document.body.append(target);
+    let revert = ariaHideOutside([target]);
+
+    let toasts = document.createElement('div');
+    toasts.setAttribute('data-preact-a11y-top-layer', '');
+    let other = document.createElement('div');
+    document.body.append(toasts, other);
+
+    await waitFor(() => expect(other).toHaveAttribute('aria-hidden', 'true'));
+    expect(toasts).not.toHaveAttribute('aria-hidden');
+    revert();
+    for (let node of [target, toasts, other]) node.remove();
+  });
+
+  it('only observes with the most recent call and resumes the previous observer', async function () {
+    let first = document.createElement('div');
+    let second = document.createElement('div');
+    document.body.append(first, second);
+
+    let revertFirst = ariaHideOutside([first]);
+    let revertSecond = ariaHideOutside([second]);
+    expect(first).toHaveAttribute('aria-hidden', 'true');
+
+    revertSecond();
+    expect(first).not.toHaveAttribute('aria-hidden');
+    expect(second).toHaveAttribute('aria-hidden', 'true');
+
+    // The first call observes the DOM again after the second is reverted.
+    let added = document.createElement('div');
+    document.body.append(added);
+    await waitFor(() => expect(added).toHaveAttribute('aria-hidden', 'true'));
+
+    revertFirst();
+    expect(second).not.toHaveAttribute('aria-hidden');
+    expect(added).not.toHaveAttribute('aria-hidden');
+    for (let node of [first, second, added]) node.remove();
+  });
+
+  it('keepVisible exposes an element added while hiding is active', async function () {
+    let target = document.createElement('div');
+    document.body.append(target);
+    let revert = ariaHideOutside([target]);
+
+    expect(keepVisible(target)).toBeUndefined();
+    let popover = document.createElement('div');
+    let release = keepVisible(popover);
+    expect(release).toBeTypeOf('function');
+    document.body.append(popover);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(popover).not.toHaveAttribute('aria-hidden');
+
+    release();
+    revert();
+    target.remove();
+    popover.remove();
+  });
+
+  it('accepts a root element and does not hide above it', function () {
+    let root = document.createElement('div');
+    let sibling = document.createElement('div');
+    let inside = document.createElement('div');
+    let target = document.createElement('div');
+    root.append(inside, target);
+    document.body.append(sibling, root);
+
+    let revert = ariaHideOutside([target], root);
+    expect(inside).toHaveAttribute('aria-hidden', 'true');
+    expect(sibling).not.toHaveAttribute('aria-hidden');
+    revert();
+    expect(inside).not.toHaveAttribute('aria-hidden');
+    root.remove();
+    sibling.remove();
+  });
+
+  it('falls back to aria-hidden when inert is requested but unsupported', function () {
+    let outside = document.createElement('div');
+    let target = document.createElement('div');
+    document.body.append(outside, target);
+    let revert = ariaHideOutside([target], { shouldUseInert: true });
+    if ('inert' in HTMLElement.prototype) {
+      expect(outside.inert).toBe(true);
+    } else {
+      expect(outside).toHaveAttribute('aria-hidden', 'true');
+    }
+    revert();
+    expect(outside).not.toHaveAttribute('aria-hidden');
+    outside.remove();
+    target.remove();
+  });
+});

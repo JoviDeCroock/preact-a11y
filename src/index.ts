@@ -464,3 +464,145 @@ export type {
   TargetedMouseEvent,
   TargetedPointerEvent,
 } from './preactTypes';
+
+// Release-readiness additions (react-aria 3.53 parity).
+export {
+  addWindowFocusTracking,
+  getInteractionModality,
+  isFocusVisible,
+  setInteractionModality,
+  useInteractionModality,
+  type Modality,
+} from './interactions/useFocusVisible';
+export { ClearPressResponder, PressResponder } from './interactions/PressResponder';
+export { FocusableProvider } from './interactions/useFocusable';
+export { filterDOMProps } from './utils/filterDOMProps';
+export type { PressEvents } from './types';
+export type { PressHookProps } from './interactions/usePress';
+export type { HoverEvents, HoverResult } from './interactions/useHover';
+export type { KeyboardEvents, KeyboardResult } from './interactions/useKeyboard';
+export type { MoveEvents, MoveResult } from './interactions/useMove';
+export type { LongPressResult } from './interactions/useLongPress';
+export type { ContextMenuAria } from './interactions/useContextMenu';
+export type { FocusEvents, FocusResult } from './interactions/useFocus';
+export type { ButtonAria } from './hooks/useButton';
+export type { LinkAria } from './hooks/useLink';
+export type { ToggleState } from './hooks/useToggleButton';
+export type { VisuallyHiddenAria } from './visually-hidden';
+
+export {
+  FormValidationContext,
+  mergeValidation,
+  useFormValidation,
+  useFormValidationState,
+  type FormValidationState,
+  type Validation,
+  type ValidationBehavior,
+  type ValidationErrors,
+  type ValidationResult,
+} from './forms/useFormValidation';
+export { useFormReset } from './forms/useFormReset';
+export type { TextFieldAria } from './forms/useTextField';
+export type { SearchFieldAria } from './forms/useSearchField';
+export type { NumberFieldAria, NumberFieldState } from './forms/useNumberField';
+export type { SwitchAria } from './hooks/useSwitch';
+export type { CheckboxAria } from './hooks/useCheckbox';
+export type { RadioGroupState } from './hooks/useRadioGroup';
+export type { CheckboxGroupState } from './groups/useCheckboxGroup';
+export {
+  useToggleGroupState,
+  type ToggleGroupProps,
+  type ToggleGroupState,
+} from './groups/useToggleButtonGroup';
+
+export type {
+  CollectionSelectionManager,
+  DisabledBehavior,
+  SelectionBehavior,
+  SelectionModifiers,
+} from './collections/selection';
+
+export type { MenuActionInteraction, MenuSelectionMode } from './menu/useMenu';
+export type { MenuFocusStrategy, MenuTriggerType } from './menu/useMenuTrigger';
+export type { SelectItemData } from './select/useSelect';
+export type { ComboBoxFocusStrategy, ComboBoxMenuTrigger } from './combobox/useComboBox';
+
+export {
+  createFocusManager,
+  getFocusableTreeWalker,
+  isElementInChildOfActiveScope,
+  type FocusScopeRestoreFocus,
+} from './overlays/FocusScope';
+export { keepVisible, type AriaHideOutsideOptions } from './overlays/ariaHideOutside';
+export {
+  useTooltipTriggerState,
+  type TooltipTriggerState,
+  type TooltipTriggerStateProps,
+} from './tooltip/useTooltipTriggerState';
+export type { TooltipTriggerAria } from './tooltip/useTooltipTrigger';
+export type { TooltipAria } from './tooltip/useTooltip';
+export type { DialogAria } from './dialog/useDialog';
+export type { OverlayAria } from './overlays/useOverlay';
+export type { ModalOverlayAria } from './overlays/useModalOverlay';
+export type { OverlayTriggerAria, OverlayTriggerStateLike } from './overlays/useOverlayTrigger';
+export type { PopoverStateLike } from './overlays/usePopover';
+export type { Axis, PositionAria, SizeAxis } from './overlays/useOverlayPosition';
+export type { QueuedToastLike, ToastAria, ToastStateLike, ToastTimerLike } from './toast/useToast';
+export type { ToastRegionAria, ToastRegionStateLike } from './toast/useToastRegion';
+
+export type {
+  TableFocusMode,
+  TablePointerType,
+  TableSelectionBehavior,
+  TableSelectionEvent,
+} from './table/useTable';
+export type { DisclosureAria } from './disclosure/useDisclosure';
+export type { BreadcrumbCurrent } from './navigation/useBreadcrumbs';
+export {
+  handleLinkClick,
+  openLink,
+  useLinkProps,
+  useRouter,
+  useSyntheticLinkProps,
+  type LinkDOMProps,
+  type Router,
+} from './navigation/RouterProvider';
+
+export {
+  colorToHexInt,
+  colorToString,
+  convertColor,
+  formatColorChannelValue,
+  getColorChannelName,
+  getColorChannelRange,
+  getColorChannels,
+  getColorChannelValue,
+  getColorHueName,
+  getColorName,
+  normalizeHue,
+  parseColor,
+  tryParseColor,
+  withColorChannelValue,
+  type ColorFormat,
+} from './color/color';
+export type { DayOfWeek } from './date/calendar';
+export type { DatePickerFieldProps } from './date/fields';
+
+export {
+  domPointToPosition,
+  getSelectionDirection,
+  type TokenFieldSelectedRange,
+} from './tokenfield/selection';
+export { getDefaultLocale, useDefaultLocale, type Locale } from './i18n/I18nProvider';
+export {
+  createFilter,
+  getCollator,
+  getDateFormatter,
+  getListFormatter,
+  getNumberFormatter,
+  type DateFormatterOptions,
+} from './i18n/formatters';
+export type { MenuTriggerAria } from './menu/useMenuTrigger';
+export type { SelectAria } from './select/useSelect';
+export type { GridListSelectionCheckboxAria } from './collections/useGridList';
+export type { TableSelectionCheckboxAria } from './table/useTable';

@@ -1,10 +1,30 @@
+/*
+ * Copyright 2020 Adobe. All rights reserved.
+ * Licensed under the Apache License, Version 2.0. See LICENSE.
+ * Modified by JoviDeCroock for Preact A11y in 2026.
+ */
+
 /* oxlint-disable no-await-in-loop -- directory readers are paginated and must be consumed serially */
-import type { DirectoryDropItem, DragItem, DropItem, FileDropItem, TextDropItem } from './types';
+import {
+  CUSTOM_DRAG_TYPE,
+  GENERIC_TYPE,
+  REACT_ARIA_DRAG_TYPE,
+  type DirectoryDropItem,
+  type DragItem,
+  type DropItem,
+  type DropOperation,
+  type FileDropItem,
+  type TextDropItem,
+} from './types';
 
-const CUSTOM_DRAG_TYPE = 'application/vnd.preact-a11y.items+json';
-const GENERIC_TYPE = 'application/octet-stream';
-const NATIVE_TEXT_TYPES = new Set(['text/plain', 'text/html', 'text/uri-list']);
+export { CUSTOM_DRAG_TYPE, GENERIC_TYPE };
 
+const NATIVE_TEXT_TYPES = /* @__PURE__ */ new Set(['text/plain', 'text/html', 'text/uri-list']);
+
+/**
+ * Serializes drag items. Native types carry the first item (or all items joined by newlines for
+ * text formats); multiple items or representations are also stored as JSON under a custom type.
+ */
 export function writeToDataTransfer(dataTransfer: DataTransfer, items: DragItem[]) {
   const grouped = new Map<string, string[]>();
   let needsCustomData = false;
@@ -25,16 +45,30 @@ export function writeToDataTransfer(dataTransfer: DataTransfer, items: DragItem[
   if (needsCustomData) dataTransfer.setData(CUSTOM_DRAG_TYPE, JSON.stringify(items));
 }
 
-export function dragItemsToDropItems(items: DragItem[]): TextDropItem[] {
-  return items.map((item) => ({
+function textItem(item: Record<string, string>): TextDropItem {
+  return {
     kind: 'text',
     types: new Set(Object.keys(item)),
     getText: (type) => Promise.resolve(item[type] ?? ''),
-  }));
+  };
+}
+
+export function dragItemsToDropItems(items: DragItem[]): TextDropItem[] {
+  return items.map(textItem);
 }
 
 export function getDragTypes(items: DragItem[]) {
   return new Set(items.flatMap((item) => Object.keys(item)));
+}
+
+function blobToString(blob: Blob): Promise<string> {
+  if (typeof blob.text === 'function') return blob.text();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener('load', () => resolve(reader.result as string));
+    reader.addEventListener('error', reject);
+    reader.readAsText(blob);
+  });
 }
 
 function fileItem(file: File): FileDropItem {
@@ -42,7 +76,7 @@ function fileItem(file: File): FileDropItem {
     kind: 'file',
     name: file.name,
     type: file.type || GENERIC_TYPE,
-    getText: () => file.text(),
+    getText: () => blobToString(file),
     getFile: () => Promise.resolve(file),
   };
 }
@@ -61,7 +95,10 @@ interface LegacyFileEntry {
 }
 
 function entryFile(entry: LegacyFileEntry) {
-  return new Promise<File>((resolve, reject) => entry.file?.(resolve, reject));
+  return new Promise<File>((resolve, reject) => {
+    if (!entry.file) reject(new Error('File entry cannot be read'));
+    else entry.file(resolve, reject);
+  });
 }
 
 function directoryItem(entry: LegacyFileEntry): DirectoryDropItem {
@@ -71,6 +108,7 @@ function directoryItem(entry: LegacyFileEntry): DirectoryDropItem {
     async *getEntries() {
       const reader = entry.createReader?.();
       if (!reader) return;
+      // readEntries must be called until it returns an empty batch.
       while (true) {
         const entries = await new Promise<LegacyFileEntry[]>((resolve, reject) =>
           reader.readEntries(resolve, reject),
@@ -85,43 +123,61 @@ function directoryItem(entry: LegacyFileEntry): DirectoryDropItem {
   };
 }
 
-export function readFromDataTransfer(dataTransfer: DataTransfer): DropItem[] {
-  if (Array.from(dataTransfer.types).includes(CUSTOM_DRAG_TYPE)) {
+function readCustomItems(dataTransfer: DataTransfer, types: string[]): TextDropItem[] | null {
+  for (const type of [CUSTOM_DRAG_TYPE, REACT_ARIA_DRAG_TYPE]) {
+    if (!types.includes(type)) continue;
     try {
-      const parsed = JSON.parse(dataTransfer.getData(CUSTOM_DRAG_TYPE)) as DragItem[];
-      return parsed.map<TextDropItem>((item) => ({
-        kind: 'text',
-        types: new Set(Object.keys(item)),
-        getText: (type) => Promise.resolve(item[type] ?? ''),
-      }));
+      const parsed = JSON.parse(dataTransfer.getData(type)) as unknown;
+      if (Array.isArray(parsed)) return parsed.map((item) => textItem(item));
     } catch {
       // Fall through to native formats when another application supplies malformed custom data.
     }
   }
+  return null;
+}
+
+/** Reads native drag or clipboard data into drop items (text, files, and directories). */
+export function readFromDataTransfer(dataTransfer: DataTransfer | null | undefined): DropItem[] {
+  if (!dataTransfer) return [];
+  const types = Array.from(dataTransfer.types ?? []);
+  const custom = readCustomItems(dataTransfer, types);
+  if (custom) return custom;
 
   const result: DropItem[] = [];
   const text = new Map<string, string>();
-  for (const item of Array.from(dataTransfer.items ?? [])) {
+  const items = Array.from(dataTransfer.items ?? []);
+  for (const item of items) {
     if (item.kind === 'string') {
-      const type = item.type || GENERIC_TYPE;
-      text.set(type, dataTransfer.getData(item.type));
+      if (item.type === CUSTOM_DRAG_TYPE || item.type === REACT_ARIA_DRAG_TYPE) continue;
+      // Data must be read synchronously: the DataTransfer is cleared after the event handler.
+      text.set(item.type || GENERIC_TYPE, dataTransfer.getData(item.type));
       continue;
     }
-    const entry = (
+    if (item.kind !== 'file') continue;
+    const getEntry = (
       item as DataTransferItem & { webkitGetAsEntry?: () => LegacyFileEntry | null }
-    ).webkitGetAsEntry?.();
-    if (entry?.isDirectory) result.push(directoryItem(entry));
-    else {
-      const file = item.getAsFile();
-      if (file) result.push(fileItem(file));
+    ).webkitGetAsEntry;
+    if (typeof getEntry === 'function') {
+      const entry = getEntry.call(item);
+      // Firefox may expose a phantom image item whose entry is null; ignore it.
+      if (!entry) continue;
+      if (entry.isDirectory) {
+        result.push(directoryItem(entry));
+        continue;
+      }
     }
+    const file = item.getAsFile();
+    if (file) result.push(fileItem(file));
   }
 
-  if (!dataTransfer.items?.length) {
-    for (const type of Array.from(dataTransfer.types)) {
-      if (type !== CUSTOM_DRAG_TYPE && type !== 'Files') text.set(type, dataTransfer.getData(type));
+  if (!items.length) {
+    for (const type of types) {
+      if (type !== 'Files' && type !== CUSTOM_DRAG_TYPE && type !== REACT_ARIA_DRAG_TYPE)
+        text.set(type, dataTransfer.getData(type));
     }
+    for (const file of Array.from(dataTransfer.files ?? [])) result.push(fileItem(file));
   }
+  // All string items are representations of a single item.
   if (text.size) {
     result.push({
       kind: 'text',
@@ -130,4 +186,64 @@ export function readFromDataTransfer(dataTransfer: DataTransfer): DropItem[] {
     });
   }
   return result;
+}
+
+/** Maps between DropOperation names and native effect values. */
+export function effectAllowedFor(
+  operations: readonly DropOperation[],
+): DataTransfer['effectAllowed'] {
+  const allowed = new Set(operations);
+  const copy = allowed.has('copy');
+  const move = allowed.has('move');
+  const link = allowed.has('link');
+  if (copy && move && link) return 'all';
+  if (copy && move) return 'copyMove';
+  if (copy && link) return 'copyLink';
+  if (move && link) return 'linkMove';
+  if (copy) return 'copy';
+  if (move) return 'move';
+  if (link) return 'link';
+  return 'none';
+}
+
+/** Returns allowed operations for an effectAllowed value, in React Aria's move/copy/link order. */
+export function operationsForEffectAllowed(
+  effect: DataTransfer['effectAllowed'] | undefined,
+): DropOperation[] {
+  if (!effect || effect === 'none') return [];
+  const all = effect === 'all' || effect === 'uninitialized';
+  const lower = effect.toLowerCase();
+  const result: DropOperation[] = [];
+  if (all || lower.includes('move')) result.push('move');
+  if (all || lower.includes('copy')) result.push('copy');
+  if (all || lower.includes('link')) result.push('link');
+  return result;
+}
+
+export function dropOperationForEffect(
+  effect: DataTransfer['dropEffect'] | undefined,
+): DropOperation {
+  return effect === 'copy' || effect === 'move' || effect === 'link' ? effect : 'cancel';
+}
+
+// Native drag state shared between useDrag and useDrop. Some browsers report an incorrect
+// dropEffect in dragend, or the wrong effectAllowed during dragover, so the hooks share the values
+// they negotiated.
+let globalDropEffect: DataTransfer['dropEffect'] | undefined;
+let globalAllowedOperations: DropOperation[] | undefined;
+
+export function setGlobalDropEffect(effect: DataTransfer['dropEffect'] | undefined) {
+  globalDropEffect = effect;
+}
+
+export function getGlobalDropEffect() {
+  return globalDropEffect;
+}
+
+export function setGlobalAllowedOperations(operations: DropOperation[] | undefined) {
+  globalAllowedOperations = operations;
+}
+
+export function getGlobalAllowedOperations() {
+  return globalAllowedOperations;
 }

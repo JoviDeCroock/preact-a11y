@@ -11,12 +11,19 @@ const toasts: ToastItem[] = [
 afterEach(() => vi.useRealTimers());
 
 describe('ToastRegion', () => {
-  it('labels notifications and uses polite or assertive live content', () => {
-    render(<ToastRegion onDismiss={() => {}} toasts={toasts} />);
-    expect(screen.getByRole('region', { name: 'Notifications (2)' })).toBeInTheDocument();
+  it('labels notifications and uses alert content by default, status when polite', () => {
+    render(
+      <ToastRegion
+        onDismiss={() => {}}
+        toasts={[...toasts, { id: 'synced', title: 'Synced', priority: 'polite' }]}
+      />,
+    );
+    expect(screen.getByRole('region', { name: 'Notifications (3)' })).toBeInTheDocument();
     const dialogs = screen.getAllByRole('alertdialog');
-    expect(within(dialogs[0]!).getByRole('status')).toHaveAttribute('aria-atomic', 'true');
+    // React Aria announces toast content with role="alert".
+    expect(within(dialogs[0]!).getByRole('alert')).toHaveAttribute('aria-atomic', 'true');
     expect(within(dialogs[1]!).getByRole('alert')).toHaveAttribute('aria-atomic', 'true');
+    expect(within(dialogs[2]!).getByRole('status')).toHaveAttribute('aria-atomic', 'true');
   });
 
   it('dismisses with Escape and moves focus to a remaining toast', async () => {

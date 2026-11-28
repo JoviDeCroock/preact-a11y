@@ -169,6 +169,22 @@ const surfaces = [
       'useVisuallyHidden',
       'useUNSAFE_PortalContext',
       'UNSTABLE_createLandmarkController',
+      'setInteractionModality',
+      'getInteractionModality',
+      'useInteractionModality',
+      'isFocusVisible',
+      'PressResponder',
+      'ClearPressResponder',
+      'FocusableProvider',
+      'filterDOMProps',
+      'useFormValidation',
+      'useFormValidationState',
+      'useFormReset',
+      'useTooltipTriggerState',
+      'createFocusManager',
+      'getFocusableTreeWalker',
+      'parseColor',
+      'getColorChannels',
     ],
   ],
   [
@@ -177,6 +193,22 @@ const surfaces = [
     [
       'Button',
       'Breadcrumb',
+      'Calendar',
+      'RangeCalendar',
+      'ColorArea',
+      'ColorField',
+      'ColorSlider',
+      'ColorSwatch',
+      'ColorWheel',
+      'DisclosureGroup',
+      'DisclosurePanel',
+      'DisclosureTrigger',
+      'FieldError',
+      'Form',
+      'ListBoxItem',
+      'ListBoxSection',
+      'MenuSection',
+      'SubmenuTrigger',
       'Breadcrumbs',
       'Checkbox',
       'CheckboxGroup',
@@ -251,7 +283,7 @@ const failures = await Promise.all(
 if (failures.some(Boolean)) process.exitCode = 1;
 
 const baseline = JSON.parse(
-  readFileSync(new URL('../docs/react-aria-3.51.0-runtime-exports.json', import.meta.url), 'utf8'),
+  readFileSync(new URL('../docs/react-aria-3.53.1-runtime-exports.json', import.meta.url), 'utf8'),
 );
 const primitives = await import('../dist/index.js');
 const directMatches = baseline.exports.filter((name) => name in primitives);

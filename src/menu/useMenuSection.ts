@@ -22,7 +22,8 @@ export interface MenuSectionAria {
 /** Provides menu section wrapper, visual heading, and labeled group semantics. */
 export function useMenuSection(props: AriaMenuSectionProps): MenuSectionAria {
   const headingId = useId();
-  const hasHeading = props.heading != null;
+  // Like React Aria, an empty heading does not label the group.
+  const hasHeading = props.heading != null && props.heading !== '' && props.heading !== false;
   return {
     itemProps: { role: 'presentation' as const },
     headingProps: hasHeading ? { id: headingId, role: 'presentation' as const } : {},

@@ -116,6 +116,10 @@ the rendered tree.
 | **Feedback**       | Progress bars, meters, separators, and focus-safe toast regions                       |
 | **Infrastructure** | Stable IDs, SSR state, locale direction, Intl formatters, localized strings           |
 
+The `preact-a11y/components` entry point wraps these hooks in unstyled components that use React
+Aria Components names where they exist. It includes form and validation, collection, menu,
+overlay, table, tabs and disclosure, calendar, and color components.
+
 ## Documentation
 
 - [Getting started](./docs/getting-started.md)

@@ -49,19 +49,21 @@
   "scripts": {
     "build": "rollup --config rollup.config.mjs",
     "changeset": "changeset",
-    "check": "pnpm format:check && pnpm lint && pnpm check:docs && pnpm typecheck && pnpm test && pnpm run build && pnpm check:package && pnpm test:parity && pnpm test:consumer && pnpm test:e2e",
+    "check": "pnpm format:check && pnpm lint && pnpm check:docs && pnpm typecheck && pnpm test && pnpm run build && pnpm check:package && pnpm check:treeshake && pnpm test:parity && pnpm test:consumer && pnpm test:e2e",
     "check:docs": "node scripts/check-docs.mjs",
     "check:package": "node scripts/check-package.mjs",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "lint": "oxlint .",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage --coverage.include=src/**",
     "test:e2e": "playwright test",
     "test:consumer": "node scripts/consumer-smoke.mjs",
     "test:parity": "node scripts/check-parity.mjs",
     "typecheck": "tsc --noEmit && tsc6 --noEmit",
     "version": "changeset version && pnpm install --lockfile-only",
-    "prepublishOnly": "pnpm run build && pnpm check:package"
+    "prepublishOnly": "pnpm run build && pnpm check:package",
+    "check:treeshake": "node scripts/check-treeshake.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.12.1",
@@ -73,6 +75,8 @@
     "@testing-library/user-event": "14.6.1",
     "@types/node": "24.10.1",
     "@typescript/typescript6": "6.0.2",
+    "@vitest/coverage-v8": "4.1.10",
+    "esbuild": "0.28.1",
     "jsdom": "27.2.0",
     "oxfmt": "0.62.0",
     "oxlint": "1.77.0",

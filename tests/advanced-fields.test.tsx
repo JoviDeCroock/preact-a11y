@@ -49,7 +49,7 @@ describe('advanced field primitives', () => {
     const input = screen.getByRole('spinbutton', { name: 'Quantity' });
     expect(input).toHaveValue('1,5');
 
-    await user.click(screen.getByRole('button', { name: 'Increase value' }));
+    await user.click(screen.getByRole('button', { name: 'Increase Quantity' }));
     expect(input).toHaveValue('2');
     expect(onChange).toHaveBeenLastCalledWith(2);
 

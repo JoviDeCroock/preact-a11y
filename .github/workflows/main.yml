@@ -134,7 +134,7 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Build and validate package
-        run: pnpm run build && pnpm check:package
+        run: pnpm run build && pnpm check:package && pnpm check:treeshake
 
       - name: Stage package
         uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0

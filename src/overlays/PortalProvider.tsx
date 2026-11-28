@@ -18,7 +18,7 @@ export interface PortalProviderProps {
   children: ComponentChildren;
 }
 
-const PortalContext = createContext<PortalProviderContextValue>({});
+const PortalContext = /* @__PURE__ */ createContext<PortalProviderContextValue>({});
 
 /** Sets the default portal target for nested overlays. */
 export function UNSAFE_PortalProvider({ getContainer, children }: PortalProviderProps) {

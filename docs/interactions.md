@@ -28,6 +28,21 @@ export function IconButton() {
 `onPress` is the portable activation event. It avoids making application logic depend on whether
 activation came from a pointer, Enter, Space, or assistive technology.
 
+### Nested pressables and responders
+
+Press events stop propagating by default, so pressing a button inside a pressable card only
+activates the button. Call `event.continuePropagation()` in a handler to let the parent react too.
+`PressResponder` passes press handlers to a pressable descendant that doesn't accept them directly,
+and `ClearPressResponder` stops that context from reaching nested content.
+
+## Interaction modality
+
+`useFocusRing` and `useFocusVisible` show focus rings only after keyboard or virtual (screen
+reader) input; typing in a text field doesn't show them. Read the current modality with
+`getInteractionModality()` or the reactive `useInteractionModality()`. After moving focus
+programmatically in response to a keyboard shortcut, call `setInteractionModality('keyboard')`
+so the newly focused element shows its focus ring.
+
 ## Merge behavior safely
 
 Use `mergeProps` when multiple hooks contribute props to one element. It composes event handlers,
