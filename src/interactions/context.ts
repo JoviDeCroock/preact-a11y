@@ -13,5 +13,7 @@ export interface PressResponderContextValue extends PressProps {
   ref?: RefObject<Element>;
 }
 
-export const PressResponderContext = createContext<PressResponderContextValue | null>(null);
-PressResponderContext.displayName = 'PressResponderContext';
+export const PressResponderContext = /* @__PURE__ */ Object.assign(
+  /* @__PURE__ */ createContext<PressResponderContextValue | null>(null),
+  { displayName: 'PressResponderContext' },
+);

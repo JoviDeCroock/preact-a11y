@@ -28,7 +28,7 @@ interface TabsContextValue {
   setFocusedKey(key: string): void;
 }
 
-const TabsContext = createContext<TabsContextValue | null>(null);
+const TabsContext = /* @__PURE__ */ createContext<TabsContextValue | null>(null);
 
 function useTabsContext(component: string): TabsContextValue {
   const context = useContext(TabsContext);

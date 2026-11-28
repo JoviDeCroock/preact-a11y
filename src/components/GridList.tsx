@@ -31,8 +31,12 @@ interface GridContextValue {
   action(key: string): void;
 }
 
-const GridContext = createContext<GridContextValue | null>(null);
-const ItemContext = createContext<{ id: string; label: string; isDisabled: boolean } | null>(null);
+const GridContext = /* @__PURE__ */ createContext<GridContextValue | null>(null);
+const ItemContext = /* @__PURE__ */ createContext<{
+  id: string;
+  label: string;
+  isDisabled: boolean;
+} | null>(null);
 
 export interface GridListProps extends Omit<
   JSX.HTMLAttributes<HTMLDivElement>,

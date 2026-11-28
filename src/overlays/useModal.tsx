@@ -18,7 +18,7 @@ interface ModalContextValue {
   removeModal(): void;
 }
 
-const ModalContext = createContext<ModalContextValue | undefined>(undefined);
+const ModalContext = /* @__PURE__ */ createContext<ModalContextValue | undefined>(undefined);
 
 export interface ModalProviderProps extends JSX.HTMLAttributes<HTMLDivElement> {
   children: ComponentChildren;

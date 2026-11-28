@@ -76,7 +76,7 @@ interface FocusContextValue {
   parentNode: TreeNode | null;
 }
 
-const FocusContext = createContext<FocusContextValue | null>(null);
+const FocusContext = /* @__PURE__ */ createContext<FocusContextValue | null>(null);
 const RESTORE_FOCUS_EVENT = 'react-aria-focus-scope-restore';
 const TOP_LAYER_SELECTOR = '[data-react-aria-top-layer], [data-preact-a11y-top-layer]';
 
@@ -894,4 +894,4 @@ class TreeNode {
 }
 
 /** @private */
-export const focusScopeTree: Tree = new Tree();
+export const focusScopeTree: Tree = /* @__PURE__ */ new Tree();

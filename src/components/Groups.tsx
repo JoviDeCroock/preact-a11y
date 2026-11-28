@@ -21,7 +21,7 @@ import { mergeRefs } from '../utils/mergeRefs';
 import type { CheckboxProps } from './Checkbox';
 import type { ToggleButtonProps } from './ToggleButton';
 
-const CheckboxContext = createContext<CheckboxGroupState | null>(null);
+const CheckboxContext = /* @__PURE__ */ createContext<CheckboxGroupState | null>(null);
 
 export interface CheckboxGroupProps extends Omit<
   AriaCheckboxGroupProps,
@@ -188,7 +188,7 @@ export function CheckboxGroupItem({
   );
 }
 
-const ToggleContext = createContext<ToggleGroupState | null>(null);
+const ToggleContext = /* @__PURE__ */ createContext<ToggleGroupState | null>(null);
 
 export interface ToggleButtonGroupProps extends AriaToggleButtonGroupProps {
   children: ComponentChildren;

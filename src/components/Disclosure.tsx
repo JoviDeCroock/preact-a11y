@@ -27,7 +27,9 @@ export interface DisclosureGroupState {
   setExpandedKeys(keys: Set<string>): void;
 }
 
-const DisclosureGroupStateContext = createContext<DisclosureGroupState | null>(null);
+const DisclosureGroupStateContext = /* @__PURE__ */ createContext<DisclosureGroupState | null>(
+  null,
+);
 
 export interface DisclosureGroupProps extends Omit<JSX.HTMLAttributes<HTMLDivElement>, 'onChange'> {
   children: ComponentChildren;
@@ -100,7 +102,8 @@ interface InternalDisclosureContextValue {
   isDisabled: boolean;
 }
 
-const InternalDisclosureContext = createContext<InternalDisclosureContextValue | null>(null);
+const InternalDisclosureContext =
+  /* @__PURE__ */ createContext<InternalDisclosureContextValue | null>(null);
 
 export interface DisclosureProps
   extends

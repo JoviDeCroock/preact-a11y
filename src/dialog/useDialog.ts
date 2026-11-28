@@ -47,7 +47,7 @@ function useSlotId(prefix: string): [id: string, isRendered: boolean] {
   return [id, isRendered];
 }
 
-const isDev = (() => {
+const isDev = /* @__PURE__ */ (() => {
   try {
     return (
       (globalThis as { process?: { env?: { NODE_ENV?: string } } }).process?.env?.NODE_ENV !==

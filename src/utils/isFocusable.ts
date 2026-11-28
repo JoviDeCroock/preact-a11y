@@ -4,24 +4,7 @@
  * Modified by JoviDeCroock for Preact A11y in 2026.
  */
 
-const focusableElements = [
-  'input:not([disabled]):not([type=hidden])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  'button:not([disabled])',
-  'a[href]',
-  'area[href]',
-  'summary',
-  'iframe',
-  'object',
-  'embed',
-  'audio[controls]',
-  'video[controls]',
-  '[contenteditable]:not([contenteditable^="false"])',
-];
-
-const FOCUSABLE_ELEMENT_SELECTOR =
-  focusableElements.join(':not([hidden]),') + ',[tabindex]:not([disabled]):not([hidden])';
+import { FOCUSABLE_ELEMENT_SELECTOR } from './focusableSelectors';
 
 function isInert(element: Element): boolean {
   for (let node: Element | null = element; node; node = node.parentElement) {

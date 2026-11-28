@@ -64,7 +64,7 @@ const CANCELED_EVENTS = [
   'blur',
 ];
 // Default actions of these must not be prevented, or the browser will not fire click.
-const CLICK_EVENTS = new Set(['pointerup', 'mouseup', 'touchend']);
+const CLICK_EVENTS = /* @__PURE__ */ new Set(['pointerup', 'mouseup', 'touchend']);
 const HIDDEN_SELECTOR = '[aria-hidden="true"], [inert]';
 
 const START_MESSAGES: Record<DragModality, DndStringKey> = {

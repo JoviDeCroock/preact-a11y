@@ -5,35 +5,12 @@
  */
 
 import { getInteractionModality } from '../interactions/useFocusVisible';
+import { FOCUSABLE_ELEMENT_SELECTOR, TABBABLE_ELEMENT_SELECTOR } from '../utils/focusableSelectors';
 
 /**
  * Internal focus helpers shared by FocusScope, overlays, tooltips and toasts. Adapted from
  * React Aria's `isFocusable`, `isElementVisible`, `focusSafely` and `useFocusVisible` utilities.
  */
-
-const focusableElements = [
-  'input:not([disabled]):not([type=hidden])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  'button:not([disabled])',
-  'a[href]',
-  'area[href]',
-  'summary',
-  'iframe',
-  'object',
-  'embed',
-  'audio[controls]',
-  'video[controls]',
-  '[contenteditable]:not([contenteditable^="false"])',
-];
-
-const FOCUSABLE_ELEMENT_SELECTOR =
-  focusableElements.join(':not([hidden]),') + ',[tabindex]:not([disabled]):not([hidden])';
-
-const TABBABLE_ELEMENT_SELECTOR = [
-  ...focusableElements,
-  '[tabindex]:not([tabindex="-1"]):not([disabled])',
-].join(':not([hidden]):not([tabindex="-1"]),');
 
 function isStyleVisible(element: Element) {
   const view = element.ownerDocument.defaultView;

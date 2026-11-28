@@ -36,7 +36,8 @@ function onTransitionEnd(event: Event) {
   }
 }
 
-function setupGlobalEvents() {
+/** Starts tracking running CSS transitions. Called lazily so importing the package has no side effects. */
+export function setupTransitionTracking(): void {
   if (listening || typeof document === 'undefined') return;
   listening = true;
   document.addEventListener('transitionrun', onTransitionStart);
@@ -45,7 +46,7 @@ function setupGlobalEvents() {
 
 /** Runs `fn` once every running CSS transition in the document has finished. */
 export function runAfterTransition(fn: () => void): void {
-  setupGlobalEvents();
+  setupTransitionTracking();
   requestFrame(() => {
     for (const [target] of transitionsByElement) {
       if ('isConnected' in target && !(target as Node).isConnected) {
@@ -56,5 +57,3 @@ export function runAfterTransition(fn: () => void): void {
     else transitionCallbacks.add(fn);
   });
 }
-
-setupGlobalEvents();

@@ -23,7 +23,7 @@ interface OpenLink {
  * Activates a link by dispatching a trusted-looking click with the given modifiers, which lets the
  * browser apply its native behavior (navigation, new tab, download).
  */
-export const openLink: OpenLink = Object.assign(
+export const openLink: OpenLink = /* @__PURE__ */ Object.assign(
   (target: HTMLAnchorElement, modifiers: LinkModifiers, setOpening = true) => {
     const { metaKey, ctrlKey, altKey, shiftKey } = modifiers;
     const event = new MouseEvent('click', {

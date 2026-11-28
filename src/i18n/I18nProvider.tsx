@@ -20,7 +20,7 @@ export type Locale = LocaleContextValue;
 
 // Scripts and languages that are written right to left. Used when Intl.Locale text info is
 // unavailable (e.g. Firefox and older engines).
-const RTL_SCRIPTS = new Set([
+const RTL_SCRIPTS = /* @__PURE__ */ new Set([
   'Arab',
   'Syrc',
   'Samr',
@@ -32,7 +32,7 @@ const RTL_SCRIPTS = new Set([
   'Rohg',
   'Hebr',
 ]);
-const RTL_LANGS = new Set([
+const RTL_LANGS = /* @__PURE__ */ new Set([
   'ae',
   'ar',
   'arc',
@@ -145,7 +145,7 @@ export function useDefaultLocale(): LocaleContextValue {
   return defaultLocale;
 }
 
-const LocaleContext = createContext<LocaleContextValue | null>(null);
+const LocaleContext = /* @__PURE__ */ createContext<LocaleContextValue | null>(null);
 
 export interface I18nProviderProps {
   children: ComponentChildren;

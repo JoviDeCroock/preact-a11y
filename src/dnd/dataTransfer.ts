@@ -19,7 +19,7 @@ import {
 
 export { CUSTOM_DRAG_TYPE, GENERIC_TYPE };
 
-const NATIVE_TEXT_TYPES = new Set(['text/plain', 'text/html', 'text/uri-list']);
+const NATIVE_TEXT_TYPES = /* @__PURE__ */ new Set(['text/plain', 'text/html', 'text/uri-list']);
 
 /**
  * Serializes drag items. Native types carry the first item (or all items joined by newlines for

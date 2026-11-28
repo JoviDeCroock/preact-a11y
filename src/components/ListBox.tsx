@@ -26,7 +26,7 @@ interface ListBoxContextValue {
   action(key: string): void;
 }
 
-const ListBoxContext = createContext<ListBoxContextValue | null>(null);
+const ListBoxContext = /* @__PURE__ */ createContext<ListBoxContextValue | null>(null);
 
 export interface ListBoxProps extends Omit<
   JSX.HTMLAttributes<HTMLDivElement>,

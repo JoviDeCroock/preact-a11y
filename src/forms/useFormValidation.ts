@@ -78,8 +78,16 @@ export const VALID_VALIDITY_STATE: ValidationDetails = {
 };
 
 const CUSTOM_VALIDITY_STATE: ValidationDetails = {
-  ...VALID_VALIDITY_STATE,
+  badInput: false,
   customError: true,
+  patternMismatch: false,
+  rangeOverflow: false,
+  rangeUnderflow: false,
+  stepMismatch: false,
+  tooLong: false,
+  tooShort: false,
+  typeMismatch: false,
+  valueMissing: false,
   valid: false,
 };
 
@@ -90,7 +98,7 @@ export const DEFAULT_VALIDATION_RESULT: ValidationResult = {
 };
 
 /** Server-side validation errors keyed by field `name`, provided by `<Form validationErrors>`. */
-export const FormValidationContext = createContext<ValidationErrors>({});
+export const FormValidationContext = /* @__PURE__ */ createContext<ValidationErrors>({});
 
 export interface FormValidationState {
   /** Realtime validation results, updated as the user edits the value. */

@@ -18,7 +18,7 @@ export interface FormContextValue {
 }
 
 /** Provides the default `validationBehavior` for fields rendered inside a `<Form>`. */
-export const FormContext = createContext<FormContextValue | null>(null);
+export const FormContext = /* @__PURE__ */ createContext<FormContextValue | null>(null);
 
 /**
  * Returns the validation behavior for a component: the explicit prop, then the nearest `<Form>`,
@@ -64,7 +64,7 @@ export function Form({
 }
 
 /** Provides the validation result of the enclosing field to `<FieldError>`. */
-export const FieldErrorContext = createContext<ValidationResult | null>(null);
+export const FieldErrorContext = /* @__PURE__ */ createContext<ValidationResult | null>(null);
 
 export interface FieldErrorProps extends Omit<
   JSX.HTMLAttributes<HTMLElement>,

@@ -65,8 +65,8 @@ interface RowContextValue {
   label: string;
 }
 
-const TableContext = createContext<TableContextValue | null>(null);
-const RowContext = createContext<RowContextValue | null>(null);
+const TableContext = /* @__PURE__ */ createContext<TableContextValue | null>(null);
+const RowContext = /* @__PURE__ */ createContext<RowContextValue | null>(null);
 
 function childrenOfType<P>(children: ComponentChildren, type: (props: P) => ComponentChildren) {
   const result: Array<VNode<P>> = [];

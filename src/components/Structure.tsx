@@ -21,7 +21,7 @@ interface BreadcrumbContextValue {
   onAction?: (key: string) => void;
 }
 
-const BreadcrumbContext = createContext<BreadcrumbContextValue | null>(null);
+const BreadcrumbContext = /* @__PURE__ */ createContext<BreadcrumbContextValue | null>(null);
 
 export interface BreadcrumbsProps
   extends AriaBreadcrumbsProps, Omit<JSX.HTMLAttributes<HTMLElement>, keyof AriaBreadcrumbsProps> {

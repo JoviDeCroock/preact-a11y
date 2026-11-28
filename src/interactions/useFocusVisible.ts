@@ -14,6 +14,7 @@ import { getActiveElement, getEventTarget, getOwnerDocument } from '../utils/dom
 import { isVirtualClick } from '../utils/isVirtualEvent';
 import { openLink } from '../utils/openLink';
 import { isMac } from '../utils/platform';
+import { setupTransitionTracking } from '../utils/runAfterTransition';
 import { useIsSSR } from '../ssr/SSRProvider';
 import { ignoreFocusEvent } from './preventFocus';
 
@@ -132,6 +133,7 @@ function handleInvalidEvent(event: Event) {
 /** Sets up global listeners that track the current interaction modality for a window. */
 function setupGlobalFocusEvents(element?: Element | null) {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  setupTransitionTracking();
   const documentObject = getOwnerDocument(element);
   const windowObject = documentObject.defaultView;
   if (!windowObject || trackedWindows.has(windowObject)) return;
@@ -261,7 +263,7 @@ export function useInteractionModality(): Modality | null {
   return useIsSSR() ? null : modality;
 }
 
-const nonTextInputTypes = new Set([
+const nonTextInputTypes = /* @__PURE__ */ new Set([
   'checkbox',
   'radio',
   'range',

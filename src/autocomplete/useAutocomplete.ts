@@ -47,14 +47,8 @@ export interface AutocompleteAria {
   filter?: (nodeTextValue: string, node: AutocompleteNode) => boolean;
 }
 
-const itemSelector = [
-  '[role="option"]',
-  '[role="menuitem"]',
-  '[role="menuitemcheckbox"]',
-  '[role="menuitemradio"]',
-  '[role="treeitem"]',
-  '[role="row"]',
-].join(',');
+const itemSelector =
+  '[role="option"],[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"],[role="treeitem"],[role="row"]';
 
 function isEnabled(element: HTMLElement) {
   return element.getAttribute('aria-disabled') !== 'true' && !element.hasAttribute('disabled');

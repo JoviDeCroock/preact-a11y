@@ -49,7 +49,7 @@ interface FocusableContextValue extends Record<string, unknown> {
   ref?: RefObject<Element>;
 }
 
-export const FocusableContext = createContext<FocusableContextValue | null>(null);
+export const FocusableContext = /* @__PURE__ */ createContext<FocusableContextValue | null>(null);
 
 /**
  * Provides DOM props (e.g. tooltip trigger handlers) to the nearest focusable descendant, which

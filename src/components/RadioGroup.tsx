@@ -13,7 +13,7 @@ import {
 import { mergeRefs } from '../utils/mergeRefs';
 import { mergeProps } from '../utils/mergeProps';
 
-const RadioGroupContext = createContext<RadioGroupState | null>(null);
+const RadioGroupContext = /* @__PURE__ */ createContext<RadioGroupState | null>(null);
 
 export interface RadioGroupProps
   extends

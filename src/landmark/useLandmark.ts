@@ -58,7 +58,7 @@ interface Landmark {
 /** Event dispatched (cancelable) on the focused element when landmark navigation wraps. */
 export const LANDMARK_NAVIGATION_EVENT = 'react-aria-landmark-navigation';
 
-const isDev = (() => {
+const isDev = /* @__PURE__ */ (() => {
   try {
     return (
       (globalThis as { process?: { env?: { NODE_ENV?: string } } }).process?.env?.NODE_ENV !==

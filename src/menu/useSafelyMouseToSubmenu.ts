@@ -17,7 +17,7 @@ export interface SafelyMouseToSubmenuOptions {
 const ALLOWED_INVALID_MOVEMENTS = 2;
 const THROTTLE_TIME = 50;
 const TIMEOUT_TIME = 1000;
-const ANGLE_PADDING = Math.PI / 12; // 15°
+const ANGLE_PADDING = 0.2617993877991494; // π / 12 (15°), a literal so bundlers can drop it
 
 /**
  * While the pointer moves from a submenu trigger towards its open submenu, disables pointer

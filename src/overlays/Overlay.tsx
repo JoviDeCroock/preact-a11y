@@ -24,7 +24,7 @@ interface OverlayContextValue {
   removeContain(): void;
 }
 
-const OverlayContext = createContext<OverlayContextValue | undefined>(undefined);
+const OverlayContext = /* @__PURE__ */ createContext<OverlayContextValue | undefined>(undefined);
 
 /** Renders an overlay into a Preact-native portal with optional focus containment/restoration. */
 export function Overlay(props: OverlayProps) {

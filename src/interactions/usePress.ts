@@ -736,7 +736,7 @@ function shouldPreventDefaultKeyboard(
   return shouldPreventDefaultUp(target);
 }
 
-const nonTextInputTypes = new Set([
+const nonTextInputTypes = /* @__PURE__ */ new Set([
   'checkbox',
   'radio',
   'range',

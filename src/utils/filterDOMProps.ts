@@ -4,14 +4,14 @@
  * Modified by JoviDeCroock for Preact A11y in 2026.
  */
 
-const DOMPropNames = new Set(['id']);
-const labelablePropNames = new Set([
+const DOMPropNames = /* @__PURE__ */ new Set(['id']);
+const labelablePropNames = /* @__PURE__ */ new Set([
   'aria-label',
   'aria-labelledby',
   'aria-describedby',
   'aria-details',
 ]);
-const linkPropNames = new Set([
+const linkPropNames = /* @__PURE__ */ new Set([
   'href',
   'hrefLang',
   'target',
@@ -20,7 +20,7 @@ const linkPropNames = new Set([
   'ping',
   'referrerPolicy',
 ]);
-const globalAttrs = new Set(['dir', 'lang', 'hidden', 'inert', 'translate']);
+const globalAttrs = /* @__PURE__ */ new Set(['dir', 'lang', 'hidden', 'inert', 'translate']);
 const propRe = /^(data-.*)$/;
 
 export interface FilterDOMPropsOptions {

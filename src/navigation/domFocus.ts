@@ -6,23 +6,9 @@
 
 import { useLayoutEffect, useState } from 'preact/hooks';
 import type { RefObject } from '../preactTypes';
+import { FOCUSABLE_CANDIDATE_SELECTOR } from '../utils/focusableSelectors';
 
-const focusableSelector = [
-  'input:not([disabled]):not([type=hidden])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  'button:not([disabled])',
-  'a[href]',
-  'area[href]',
-  'summary',
-  'iframe',
-  'object',
-  'embed',
-  'audio[controls]',
-  'video[controls]',
-  '[contenteditable]:not([contenteditable^="false"])',
-  '[tabindex]',
-].join(',');
+const focusableSelector = FOCUSABLE_CANDIDATE_SELECTOR;
 
 function isHiddenWithin(element: Element, root: Element) {
   let node: Element | null = element;

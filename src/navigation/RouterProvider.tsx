@@ -49,7 +49,7 @@ const nativeRouter: Router = {
   useHref: identity,
 };
 
-const RouterContext = createContext<Router>(nativeRouter);
+const RouterContext = /* @__PURE__ */ createContext<Router>(nativeRouter);
 
 /** Connects Preact A11y links to a client-side router while preserving native link semantics. */
 export function RouterProvider({ children, navigate, useHref }: RouterProviderProps) {

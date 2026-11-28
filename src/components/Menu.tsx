@@ -51,8 +51,10 @@ interface MenuContextValue {
   action(key: string, interaction: MenuActionInteraction, options: ItemActionOptions): void;
 }
 
-const MenuContext = createContext<MenuContextValue | null>(null);
-const SectionContext = createContext<{ shouldCloseOnSelect?: boolean } | null>(null);
+const MenuContext = /* @__PURE__ */ createContext<MenuContextValue | null>(null);
+const SectionContext = /* @__PURE__ */ createContext<{ shouldCloseOnSelect?: boolean } | null>(
+  null,
+);
 
 interface SubmenuMenuContextValue {
   id: string;
@@ -70,8 +72,8 @@ interface SubmenuItemContextValue {
   ref: RefObject<HTMLElement>;
 }
 
-const SubmenuMenuContext = createContext<SubmenuMenuContextValue | null>(null);
-const SubmenuItemContext = createContext<SubmenuItemContextValue | null>(null);
+const SubmenuMenuContext = /* @__PURE__ */ createContext<SubmenuMenuContextValue | null>(null);
+const SubmenuItemContext = /* @__PURE__ */ createContext<SubmenuItemContextValue | null>(null);
 
 export interface MenuProps extends Omit<
   JSX.HTMLAttributes<HTMLDivElement>,

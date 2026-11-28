@@ -27,7 +27,7 @@ interface TagContextValue {
   remove(keys: Set<string>): void;
 }
 
-const TagContext = createContext<TagContextValue | null>(null);
+const TagContext = /* @__PURE__ */ createContext<TagContextValue | null>(null);
 
 export interface TagGroupProps extends Omit<
   JSX.HTMLAttributes<HTMLDivElement>,
