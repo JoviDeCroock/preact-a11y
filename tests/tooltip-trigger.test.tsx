@@ -62,6 +62,25 @@ describe('useTooltipTrigger', () => {
     resetInteractionModality();
   });
 
+  it('does not open after its trigger unmounts during the warmup delay', () => {
+    const onOpenChange = vi.fn();
+    const view = render(<Test onOpenChange={onOpenChange} />);
+    usePointerModality();
+    hover(screen.getByRole('button'));
+    act(() => {
+      view.unmount();
+    });
+    act(() => {
+      vi.advanceTimersByTime(TOOLTIP_DELAY);
+    });
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    // The next tooltip still needs the full warmup delay.
+    render(<Test label="Other" />);
+    hover(screen.getByRole('button', { name: 'Other' }));
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
   it('opens tooltip on hover after delay', () => {
     render(<Test />);
     usePointerModality();

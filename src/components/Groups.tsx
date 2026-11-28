@@ -16,6 +16,7 @@ import {
   type AriaToggleButtonGroupProps,
   type ToggleGroupState,
 } from '../groups/useToggleButtonGroup';
+import { mergeProps } from '../utils/mergeProps';
 import { mergeRefs } from '../utils/mergeRefs';
 import type { CheckboxProps } from './Checkbox';
 import type { ToggleButtonProps } from './ToggleButton';
@@ -291,8 +292,10 @@ export function ToggleButtonGroupItem({
   );
   return (
     <button
-      {...domProps}
-      {...result.buttonProps}
+      {...mergeProps<Record<string, unknown>>(
+        domProps as Record<string, unknown>,
+        result.buttonProps as Record<string, unknown>,
+      )}
       data-disabled={isDisabled || group.isDisabled || undefined}
       data-pressed={result.isPressed || undefined}
       data-selected={result.isSelected || undefined}

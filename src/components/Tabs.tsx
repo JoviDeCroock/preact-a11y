@@ -150,8 +150,10 @@ export function TabList({
   });
   return (
     <div
-      {...domProps}
-      {...tabListProps}
+      {...mergeProps<Record<string, unknown>>(
+        domProps as Record<string, unknown>,
+        tabListProps as Record<string, unknown>,
+      )}
       data-disabled={context.isDisabled || undefined}
       data-orientation={context.orientation}
       ref={elementRef}

@@ -39,6 +39,8 @@ const tooltips: Record<string, HideTooltip> = {};
 let tooltipId = 0;
 let globalWarmedUp = false;
 let globalWarmUpTimeout: ReturnType<typeof setTimeout> | null = null;
+// The tooltip whose pending warmup `globalWarmUpTimeout` will open.
+let globalWarmUpOwner: string | null = null;
 let globalCooldownTimeout: ReturnType<typeof setTimeout> | null = null;
 
 /** @private Resets the shared warmup/cooldown state. Intended for tests. */
@@ -46,6 +48,7 @@ export function UNSAFE_resetTooltipWarmup() {
   if (globalWarmUpTimeout) clearTimeout(globalWarmUpTimeout);
   if (globalCooldownTimeout) clearTimeout(globalCooldownTimeout);
   globalWarmUpTimeout = null;
+  globalWarmUpOwner = null;
   globalCooldownTimeout = null;
   globalWarmedUp = false;
   for (const key of Object.keys(tooltips)) delete tooltips[key];
@@ -108,6 +111,7 @@ export function useTooltipTriggerState(props: TooltipTriggerStateProps = {}): To
     if (globalWarmUpTimeout) {
       clearTimeout(globalWarmUpTimeout);
       globalWarmUpTimeout = null;
+      globalWarmUpOwner = null;
     }
     if (globalCooldownTimeout) {
       clearTimeout(globalCooldownTimeout);
@@ -131,6 +135,7 @@ export function useTooltipTriggerState(props: TooltipTriggerStateProps = {}): To
     if (globalWarmUpTimeout) {
       clearTimeout(globalWarmUpTimeout);
       globalWarmUpTimeout = null;
+      globalWarmUpOwner = null;
     }
     if (globalWarmedUp) {
       if (globalCooldownTimeout) clearTimeout(globalCooldownTimeout);
@@ -150,8 +155,10 @@ export function useTooltipTriggerState(props: TooltipTriggerStateProps = {}): To
     ensureTooltipEntry();
     if (!isOpenRef.current && !globalWarmedUp) {
       if (globalWarmUpTimeout) clearTimeout(globalWarmUpTimeout);
+      globalWarmUpOwner = id;
       globalWarmUpTimeout = setTimeout(() => {
         globalWarmUpTimeout = null;
+        globalWarmUpOwner = null;
         globalWarmedUp = true;
         // First tooltip in a sequence: animate in.
         showTooltip(false);
@@ -166,6 +173,12 @@ export function useTooltipTriggerState(props: TooltipTriggerStateProps = {}): To
     () => () => {
       if (closeTimeout.current) clearTimeout(closeTimeout.current);
       if (tooltips[id]) delete tooltips[id];
+      // A pending warmup must not open a tooltip whose trigger is gone.
+      if (globalWarmUpOwner === id && globalWarmUpTimeout) {
+        clearTimeout(globalWarmUpTimeout);
+        globalWarmUpTimeout = null;
+        globalWarmUpOwner = null;
+      }
     },
     [id],
   );

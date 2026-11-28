@@ -553,6 +553,19 @@ describe('listbox', () => {
         expect(onAction).toHaveBeenCalledWith('dog');
       });
 
+      it('ignores Enter during IME composition and key repeats', async () => {
+        const user = userEvent.setup();
+        const onAction = vi.fn();
+        render(<Animals onAction={onAction} />);
+        const listbox = await focusList(user);
+        fireEvent.keyDown(listbox, { key: 'Enter', isComposing: true });
+        expect(onAction).not.toHaveBeenCalled();
+        fireEvent.keyDown(listbox, { key: 'Enter' });
+        fireEvent.keyDown(listbox, { key: 'Enter', repeat: true });
+        fireEvent.keyDown(listbox, { key: 'Enter', repeat: true });
+        expect(onAction).toHaveBeenCalledTimes(1);
+      });
+
       it('enters toggle selection mode with a long press on touch', () => {
         vi.useFakeTimers();
         const onAction = vi.fn();

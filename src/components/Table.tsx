@@ -25,6 +25,7 @@ import { useLocalizedStringFormatter } from '../i18n/localizedStrings';
 import { mergeRefs } from '../utils/mergeRefs';
 import { VisuallyHidden } from '../visually-hidden';
 import { px } from '../utils/px';
+import { mergeProps } from '../utils/mergeProps';
 
 export interface SortDescriptor {
   column: string;
@@ -366,8 +367,10 @@ export function Table({
   return (
     <TableContext.Provider value={context}>
       <table
-        {...domProps}
-        {...result.gridProps}
+        {...mergeProps<Record<string, unknown>>(
+          domProps as Record<string, unknown>,
+          result.gridProps as Record<string, unknown>,
+        )}
         data-disabled={isDisabled || undefined}
         ref={mergeRefs(localRef, elementRef)}
       >

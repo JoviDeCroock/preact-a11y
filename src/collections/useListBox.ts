@@ -92,8 +92,9 @@ export function useListBox(props: AriaListBoxProps, ref: RefObject<HTMLElement>)
     if (navigation.onKeyDown(event)) return;
     if ((event.key === 'Enter' || event.key === ' ') && props.focusedKey) {
       if (pressFocusedItem(getItem(props.focusedKey), event)) return;
-      if (manager) return;
+      if (manager || event.isComposing) return;
       event.preventDefault();
+      if (event.repeat) return;
       props.onSelectionAction?.(props.focusedKey);
     }
   }

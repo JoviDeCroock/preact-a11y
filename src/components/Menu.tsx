@@ -28,6 +28,7 @@ import {
   type RouterOptions,
 } from '../navigation/RouterProvider';
 import { mergeRefs } from '../utils/mergeRefs';
+import { mergeProps } from '../utils/mergeProps';
 
 interface ItemActionOptions {
   onAction?: () => void;
@@ -210,8 +211,10 @@ export function Menu(props: MenuProps) {
     <MenuContext.Provider value={context}>
       <SubmenuMenuContext.Provider value={null}>
         <div
-          {...domProps}
-          {...menuProps}
+          {...mergeProps<Record<string, unknown>>(
+            domProps as Record<string, unknown>,
+            menuProps as Record<string, unknown>,
+          )}
           data-empty={isEmpty || undefined}
           data-submenu-level={submenu ? submenu.submenuLevel : undefined}
           id={baseId}

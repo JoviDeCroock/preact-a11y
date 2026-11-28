@@ -167,6 +167,12 @@ export function useSelectableItem(options: SelectableItemOptions): SelectableIte
     onKeyDown(event: TargetedKeyboardEvent<HTMLElement>) {
       if (event.target !== event.currentTarget || !manager) return;
       if (event.key !== ' ' && event.key !== 'Enter') return;
+      // Don't act while an IME is composing text, and activate once per key press.
+      if (event.isComposing) return;
+      if (event.repeat) {
+        event.preventDefault();
+        return;
+      }
       if (model.allowsSelection && (!model.allowsActions || event.key === ' ')) {
         event.preventDefault();
         selectItem(manager, key, modifiers(event, 'keyboard'));
@@ -189,7 +195,8 @@ export function useSelectableItem(options: SelectableItemOptions): SelectableIte
  */
 export function pressFocusedItem(
   item: HTMLElement | undefined,
-  event: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'ctrlKey' | 'metaKey' | 'altKey'>,
+  event: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'ctrlKey' | 'metaKey' | 'altKey'> &
+    Partial<Pick<KeyboardEvent, 'repeat' | 'isComposing'>>,
 ): boolean {
   if (!item || !item.hasAttribute(ITEM_PRESS_ATTRIBUTE)) return false;
   const synthetic = new KeyboardEvent('keydown', {
@@ -198,6 +205,8 @@ export function pressFocusedItem(
     ctrlKey: event.ctrlKey,
     metaKey: event.metaKey,
     altKey: event.altKey,
+    repeat: event.repeat ?? false,
+    isComposing: event.isComposing ?? false,
     bubbles: false,
     cancelable: true,
   });

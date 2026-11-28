@@ -12,6 +12,7 @@ import {
 import { useListBox, useOption, type SelectionMode } from '../collections/useListBox';
 import { useListBoxSection } from '../collections/useListBoxSection';
 import { mergeRefs } from '../utils/mergeRefs';
+import { mergeProps } from '../utils/mergeProps';
 
 interface ListBoxContextValue {
   baseId: string;
@@ -159,8 +160,10 @@ export function ListBox({
   return (
     <ListBoxContext.Provider value={context}>
       <div
-        {...domProps}
-        {...listBoxProps}
+        {...mergeProps<Record<string, unknown>>(
+          domProps as Record<string, unknown>,
+          listBoxProps as Record<string, unknown>,
+        )}
         data-disabled={isDisabled || undefined}
         data-empty={isEmpty || undefined}
         data-layout={layout ?? 'stack'}
@@ -219,8 +222,10 @@ export function Option({
 
   return (
     <div
-      {...domProps}
-      {...result.optionProps}
+      {...mergeProps<Record<string, unknown>>(
+        domProps as Record<string, unknown>,
+        result.optionProps as Record<string, unknown>,
+      )}
       data-disabled={disabled || undefined}
       data-item-disabled={isDisabled || undefined}
       data-focused={isFocused || undefined}

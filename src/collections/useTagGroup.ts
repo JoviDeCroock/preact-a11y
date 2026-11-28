@@ -139,8 +139,9 @@ export function useTagGroup(props: AriaTagGroupProps, ref: RefObject<HTMLElement
       props.onRemove(removeKeys(key));
     } else if (event.key === ' ' || event.key === 'Enter') {
       if (pressFocusedItem(tag, event)) return;
-      if (manager) return;
+      if (manager || event.isComposing) return;
       event.preventDefault();
+      if (event.repeat) return;
       if (event.key === ' ') props.onSelectionAction?.(key);
       else props.onAction?.(key);
     }

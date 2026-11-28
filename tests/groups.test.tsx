@@ -7,6 +7,8 @@ import { I18nProvider } from '../src';
 import {
   CheckboxGroup,
   CheckboxGroupItem,
+  ListBox,
+  Option,
   ToggleButtonGroup,
   ToggleButtonGroupItem,
 } from '../src/components';
@@ -616,5 +618,36 @@ describe('ToggleButtonGroup', () => {
     expect(screen.getByRole('toolbar', { name: 'Hooks' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'one' }));
     expect(screen.getByRole('button', { name: 'one' })).toHaveAttribute('aria-pressed', 'true');
+  });
+});
+
+describe('component prop forwarding', () => {
+  it('chains a ToggleButtonGroupItem onClick with its press handling', () => {
+    const onClick = vi.fn();
+    const onPress = vi.fn();
+    render(
+      <ToggleButtonGroup aria-label="Alignment">
+        <ToggleButtonGroupItem id="left" onClick={onClick} onPress={onPress}>
+          Left
+        </ToggleButtonGroupItem>
+      </ToggleButtonGroup>,
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'Left' }));
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('chains user handlers on collection components with their keyboard handling', () => {
+    const onKeyDown = vi.fn();
+    render(
+      <ListBox aria-label="Fruit" onKeyDown={onKeyDown} selectionMode="single">
+        <Option id="apple">Apple</Option>
+        <Option id="pear">Pear</Option>
+      </ListBox>,
+    );
+    const listbox = screen.getByRole('listbox');
+    fireEvent.focus(listbox);
+    fireEvent.keyDown(listbox, { key: 'ArrowDown' });
+    expect(onKeyDown).toHaveBeenCalledTimes(1);
   });
 });

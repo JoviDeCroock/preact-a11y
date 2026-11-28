@@ -12,6 +12,7 @@ import {
 import { useTree, useTreeItem } from '../collections/useTree';
 import type { SelectionMode } from '../collections/useListBox';
 import { mergeRefs } from '../utils/mergeRefs';
+import { mergeProps } from '../utils/mergeProps';
 
 export interface TreeItemProps {
   id: string;
@@ -271,8 +272,10 @@ export function Tree({
 
   return (
     <div
-      {...domProps}
-      {...result.gridProps}
+      {...mergeProps<Record<string, unknown>>(
+        domProps as Record<string, unknown>,
+        result.gridProps as Record<string, unknown>,
+      )}
       data-disabled={isDisabled || undefined}
       data-empty={nodes.length === 0 || undefined}
       ref={mergeRefs(localRef, elementRef)}

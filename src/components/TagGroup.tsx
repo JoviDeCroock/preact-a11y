@@ -12,6 +12,7 @@ import {
 import { useTag, useTagGroup } from '../collections/useTagGroup';
 import type { SelectionMode } from '../collections/useListBox';
 import { mergeRefs } from '../utils/mergeRefs';
+import { mergeProps } from '../utils/mergeProps';
 
 interface TagContextValue {
   baseId: string;
@@ -153,8 +154,10 @@ export function TagGroup({
       <Fragment>
         {label != null && <span {...result.labelProps}>{label}</span>}
         <div
-          {...domProps}
-          {...result.gridProps}
+          {...mergeProps<Record<string, unknown>>(
+            domProps as Record<string, unknown>,
+            result.gridProps as Record<string, unknown>,
+          )}
           data-disabled={isDisabled || undefined}
           data-empty={tagCount === 0 || undefined}
           ref={mergeRefs(localRef, elementRef)}
@@ -215,8 +218,10 @@ export function Tag({
   });
   return (
     <div
-      {...domProps}
-      {...result.rowProps}
+      {...mergeProps<Record<string, unknown>>(
+        domProps as Record<string, unknown>,
+        result.rowProps as Record<string, unknown>,
+      )}
       data-allows-removing={result.allowsRemoving || undefined}
       data-disabled={disabled || undefined}
       data-focused={result.isFocused || undefined}

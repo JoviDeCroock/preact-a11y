@@ -13,6 +13,7 @@ import {
 } from '../navigation/useBreadcrumbs';
 import { useToolbar, type AriaToolbarProps } from '../navigation/useToolbar';
 import { mergeRefs } from '../utils/mergeRefs';
+import { mergeProps } from '../utils/mergeProps';
 
 interface BreadcrumbContextValue {
   isCurrent: boolean;
@@ -211,8 +212,10 @@ export function Toolbar({
   );
   return (
     <div
-      {...domProps}
-      {...toolbarProps}
+      {...mergeProps<Record<string, unknown>>(
+        domProps as Record<string, unknown>,
+        toolbarProps as Record<string, unknown>,
+      )}
       data-orientation={orientation ?? 'horizontal'}
       ref={mergeRefs(localRef, elementRef)}
     >

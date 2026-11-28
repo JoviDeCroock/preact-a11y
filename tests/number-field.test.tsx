@@ -212,6 +212,29 @@ describe('NumberField', () => {
     expect(input()).toHaveAttribute('aria-invalid', 'true');
   });
 
+  it('blocks implicit submission of an out-of-range value on Enter', () => {
+    render(
+      <form>
+        <Field
+          commitBehavior="validate"
+          defaultValue={5}
+          maxValue={10}
+          name="amount"
+          validationBehavior="native"
+        />
+      </form>,
+    );
+    const field = input() as HTMLInputElement;
+    fireEvent.input(field, { target: { value: '99' } });
+    let validAtSubmit: boolean | undefined;
+    // Implicit submission is the keydown's default action: check validity right after handlers.
+    field.addEventListener('keydown', () => {
+      validAtSubmit = field.validity.valid;
+    });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(validAtSubmit).toBe(false);
+  });
+
   it('restores the previous value when the text is not a number', async () => {
     const user = userEvent.setup();
     render(<Field defaultValue={4} />);

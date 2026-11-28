@@ -17,6 +17,7 @@ import {
 } from '../collections/useGridList';
 import type { SelectionMode } from '../collections/useListBox';
 import { mergeRefs } from '../utils/mergeRefs';
+import { mergeProps } from '../utils/mergeProps';
 
 interface GridContextValue {
   baseId: string;
@@ -153,8 +154,10 @@ export function GridList({
   return (
     <GridContext.Provider value={context}>
       <div
-        {...domProps}
-        {...gridProps}
+        {...mergeProps<Record<string, unknown>>(
+          domProps as Record<string, unknown>,
+          gridProps as Record<string, unknown>,
+        )}
         data-disabled={isDisabled || undefined}
         data-empty={isEmpty || undefined}
         data-layout={layout ?? 'stack'}
@@ -237,8 +240,10 @@ export function GridListItem({
   return (
     <ItemContext.Provider value={{ id, label: label ?? id, isDisabled: disabled }}>
       <div
-        {...domProps}
-        {...result.rowProps}
+        {...mergeProps<Record<string, unknown>>(
+          domProps as Record<string, unknown>,
+          result.rowProps as Record<string, unknown>,
+        )}
         data-disabled={disabled || undefined}
         data-focused={result.isFocused || undefined}
         data-grid-key={id}

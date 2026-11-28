@@ -530,6 +530,14 @@ export function useNumberField(
           if (hiddenInputRef.current) {
             hiddenInputRef.current.value = Number.isNaN(committed) ? '' : String(committed);
           }
+          // Range validation normally runs after render, which is too late to block the form's
+          // implicit submission on Enter; check the committed value now.
+          if (props.commitBehavior === 'validate' && validationBehavior === 'native') {
+            const range = checkNumberRange(committed, minValue, maxValue, props.step);
+            if (range && !range.validity.valid) {
+              event.currentTarget.setCustomValidity(range.validationMessage);
+            }
+          }
           handled = false;
         } else handled = false;
         if (handled) event.preventDefault();
@@ -590,6 +598,22 @@ function getInputMode(
 
 let numberInput: HTMLInputElement | null = null;
 
+/** Checks a value against min/max/step with a native number input's constraint validation. */
+function checkNumberRange(
+  value: number,
+  minValue: number | undefined,
+  maxValue: number | undefined,
+  step: number | undefined,
+): HTMLInputElement | null {
+  if (typeof document === 'undefined') return null;
+  numberInput ??= Object.assign(document.createElement('input'), { type: 'number' });
+  numberInput.min = minValue != null && !Number.isNaN(minValue) ? String(minValue) : '';
+  numberInput.max = maxValue != null && !Number.isNaN(maxValue) ? String(maxValue) : '';
+  numberInput.step = step != null && !Number.isNaN(step) ? String(step) : '';
+  numberInput.value = Number.isNaN(value) ? '' : String(value);
+  return numberInput;
+}
+
 /** With `commitBehavior="validate"`, reports range and step mismatches like `<input type=number>`. */
 function useNativeRangeValidation(
   state: NumberFieldState,
@@ -600,15 +624,11 @@ function useNativeRangeValidation(
   useLayoutEffect(() => {
     const input = inputRef?.current;
     if (commitBehavior !== 'validate' || state.realtimeValidation.isInvalid || !input) return;
-    if (input.disabled || typeof document === 'undefined') return;
-    numberInput ??= Object.assign(document.createElement('input'), { type: 'number' });
-    const value = state.numberValue;
-    numberInput.min = minValue != null && !Number.isNaN(minValue) ? String(minValue) : '';
-    numberInput.max = maxValue != null && !Number.isNaN(maxValue) ? String(maxValue) : '';
-    numberInput.step = step != null && !Number.isNaN(step) ? String(step) : '';
-    numberInput.value = Number.isNaN(value) ? '' : String(value);
-    const valid = input.validity.valid && numberInput.validity.valid;
-    const message = input.validationMessage || numberInput.validationMessage;
+    if (input.disabled) return;
+    const range = checkNumberRange(state.numberValue, minValue, maxValue, step);
+    if (!range) return;
+    const valid = input.validity.valid && range.validity.valid;
+    const message = input.validationMessage || range.validationMessage;
     state.updateValidation({
       isInvalid: !valid,
       validationErrors: message ? [message] : [],
@@ -616,9 +636,9 @@ function useNativeRangeValidation(
         badInput: input.validity.badInput,
         customError: input.validity.customError,
         patternMismatch: input.validity.patternMismatch,
-        rangeOverflow: numberInput.validity.rangeOverflow,
-        rangeUnderflow: numberInput.validity.rangeUnderflow,
-        stepMismatch: numberInput.validity.stepMismatch,
+        rangeOverflow: range.validity.rangeOverflow,
+        rangeUnderflow: range.validity.rangeUnderflow,
+        stepMismatch: range.validity.stepMismatch,
         tooLong: input.validity.tooLong,
         tooShort: input.validity.tooShort,
         typeMismatch: input.validity.typeMismatch,
@@ -626,8 +646,8 @@ function useNativeRangeValidation(
         valid,
       },
     });
-    if (validationBehavior === 'native' && !numberInput.validity.valid) {
-      input.setCustomValidity(numberInput.validationMessage);
+    if (validationBehavior === 'native' && !range.validity.valid) {
+      input.setCustomValidity(range.validationMessage);
     }
   });
 }

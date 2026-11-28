@@ -11,6 +11,7 @@ import {
   type RadioGroupState,
 } from '../hooks/useRadioGroup';
 import { mergeRefs } from '../utils/mergeRefs';
+import { mergeProps } from '../utils/mergeProps';
 
 const RadioGroupContext = createContext<RadioGroupState | null>(null);
 
@@ -97,8 +98,10 @@ export function RadioGroup({
 
   return (
     <div
-      {...domProps}
-      {...result.radioGroupProps}
+      {...mergeProps<Record<string, unknown>>(
+        domProps as Record<string, unknown>,
+        result.radioGroupProps as Record<string, unknown>,
+      )}
       data-disabled={isDisabled || undefined}
       data-invalid={result.isInvalid || undefined}
       data-orientation={orientation}

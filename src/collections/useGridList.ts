@@ -171,8 +171,9 @@ export function useGridList(props: AriaGridListProps, ref: RefObject<HTMLElement
 
     if ((event.key === ' ' || event.key === 'Enter') && props.focusedKey) {
       if (pressFocusedItem(row, event)) return;
-      if (manager) return;
+      if (manager || event.isComposing) return;
       event.preventDefault();
+      if (event.repeat) return;
       if (event.key === 'Enter' && props.onAction) props.onAction(props.focusedKey);
       else props.onSelectionAction?.(props.focusedKey);
     }
