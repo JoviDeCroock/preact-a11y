@@ -148,14 +148,17 @@ function Segment({ segment, state }: { segment: DateSegment; state: DateFieldSta
 describe('date and calendar primitives', () => {
   it('navigates, selects, pages, and exposes picker metadata', async () => {
     render(<CalendarFixture />);
-    const day15 = screen.getByRole('button', { name: 'August 15, 2026' });
+    const day15 = screen.getByRole('button', { name: /August 15, 2026/ });
     day15.focus();
     fireEvent.keyDown(day15, { key: 'ArrowRight' });
     await waitFor(() => expect(screen.getByTestId('focused')).toHaveTextContent('16'));
-    expect(screen.getByRole('button', { name: 'August 16, 2026' })).toHaveFocus();
-    fireEvent.click(screen.getByRole('button', { name: 'August 16, 2026' }));
+    expect(screen.getByRole('button', { name: /August 16, 2026/ })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: /August 16, 2026/ }));
     expect(screen.getByTestId('selected')).toHaveTextContent('16');
-    expect(screen.getByRole('button', { name: 'August 14, 2026' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /August 14, 2026/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Previous month' }));
     expect(screen.getByTestId('range-start')).toHaveTextContent('7');
@@ -165,7 +168,7 @@ describe('date and calendar primitives', () => {
 
   it('edits date segments with spinbutton keys and clears atomically', () => {
     render(<FieldFixture />);
-    const month = screen.getByRole('spinbutton', { name: 'month' });
+    const month = screen.getByRole('spinbutton', { name: /^month/ });
     fireEvent.keyDown(month, { key: 'ArrowUp' });
     expect(month).toHaveTextContent('09');
     fireEvent.keyDown(month, { key: 'Delete' });

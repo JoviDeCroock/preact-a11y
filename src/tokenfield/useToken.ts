@@ -1,4 +1,4 @@
-import type { JSX, RefObject } from '../preactTypes';
+import type { JSX, RefObject, TargetedMouseEvent } from '../preactTypes';
 import { useEffect, useState } from 'preact/hooks';
 
 export interface TokenProps {}
@@ -38,7 +38,25 @@ export function useToken(
       'data-preact-a11y-token': true,
       contentEditable: false,
       draggable: false,
-      style: { userSelect: 'all', WebkitUserSelect: 'all' },
+      style: {
+        userSelect: 'all',
+        WebkitUserSelect: 'all',
+        WebkitTapHighlightColor: 'transparent',
+      },
+      onClick(event: TargetedMouseEvent<HTMLSpanElement>) {
+        // Screen readers activate tokens with virtual clicks; select the whole token so it can be
+        // deleted or replaced like a native atomic selection.
+        if (isSelected || event.detail !== 0) return;
+        const token = ref.current;
+        const selection = token?.ownerDocument.defaultView?.getSelection();
+        if (!token || !selection) return;
+        const range = token.ownerDocument.createRange();
+        range.setStartBefore(token);
+        range.setEndAfter(token);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        token.ownerDocument.dispatchEvent(new Event('selectionchange'));
+      },
     },
     isSelected,
   };

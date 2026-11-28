@@ -35,7 +35,10 @@ describe('structural primitives', () => {
     bold.focus();
     await user.keyboard('{ArrowRight}');
     expect(screen.getByRole('button', { name: 'Italic' })).toHaveFocus();
+    // Arrow keys do not wrap, matching React Aria.
     await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('button', { name: 'Italic' })).toHaveFocus();
+    await user.keyboard('{ArrowLeft}');
     expect(bold).toHaveFocus();
   });
 });

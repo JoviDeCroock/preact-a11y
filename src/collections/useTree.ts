@@ -1,5 +1,6 @@
 import type { JSX, RefObject, TargetedKeyboardEvent } from '../preactTypes';
 import { useButton } from '../hooks/useButton';
+import { useLocale } from '../i18n/I18nProvider';
 import {
   useGridList,
   useGridListItem,
@@ -21,10 +22,13 @@ function focusableChildren(row: HTMLElement | undefined): HTMLElement[] {
     row.querySelectorAll<HTMLElement>(
       'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
     ),
-  );
+  ).filter((element) => !element.hasAttribute('data-tree-expand-button'));
 }
 
 export function useTree(props: AriaTreeProps, ref: RefObject<HTMLElement>) {
+  const { direction } = useLocale();
+  const expandKey = direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+  const collapseKey = direction === 'rtl' ? 'ArrowRight' : 'ArrowLeft';
   const grid = useGridList({ ...props, keyboardNavigationBehavior: 'tab' }, ref);
   const baseKeyDown = grid.gridProps.onKeyDown as
     | ((event: TargetedKeyboardEvent<HTMLElement>) => void)
@@ -53,7 +57,8 @@ export function useTree(props: AriaTreeProps, ref: RefObject<HTMLElement>) {
           }
           return;
         }
-        if (fromTree && key && event.key === 'ArrowRight' && props.isExpandable?.(key)) {
+        if (props.isDisabled) return;
+        if (fromTree && key && event.key === expandKey && props.isExpandable?.(key)) {
           event.preventDefault();
           if (!props.isExpanded?.(key)) props.onExpandedChange?.(key, true);
           else {
@@ -62,18 +67,19 @@ export function useTree(props: AriaTreeProps, ref: RefObject<HTMLElement>) {
           }
           return;
         }
-        if (fromTree && key && event.key === 'ArrowLeft') {
+        if (fromTree && key && event.key === collapseKey) {
+          event.preventDefault();
           if (props.isExpandable?.(key) && props.isExpanded?.(key)) {
-            event.preventDefault();
             props.onExpandedChange?.(key, false);
             return;
           }
           const parent = props.getParentKey?.(key);
-          if (parent) {
-            event.preventDefault();
-            props.onFocusedKeyChange?.(parent);
-            return;
-          }
+          if (parent) props.onFocusedKeyChange?.(parent);
+          return;
+        }
+        if (fromTree && key && event.key === expandKey) {
+          event.preventDefault();
+          return;
         }
         baseKeyDown?.(event);
       },
@@ -104,8 +110,12 @@ export interface TreeItemAria {
 export function useTreeItem(props: AriaTreeItemProps): TreeItemAria {
   const item = useGridListItem(props);
   const expand = useButton({
-    isDisabled: props.isDisabled,
-    onPress: () => props.onToggle?.(!props.isExpanded),
+    isDisabled: item.isDisabled,
+    onPress: () => {
+      if (item.isDisabled) return;
+      props.onToggle?.(!props.isExpanded);
+      props.onFocus?.(props.key);
+    },
   });
   return {
     ...item,
@@ -118,8 +128,12 @@ export function useTreeItem(props: AriaTreeItemProps): TreeItemAria {
     } satisfies JSX.HTMLAttributes<HTMLElement>,
     expandButtonProps: {
       ...expand.buttonProps,
+      tabIndex: -1,
+      'data-tree-expand-button': '',
       'aria-label': `${props.isExpanded ? 'Collapse' : 'Expand'} ${props.label}`,
       'aria-expanded': props.hasChildItems ? (props.isExpanded ?? false) : undefined,
-    } satisfies JSX.ButtonHTMLAttributes<HTMLButtonElement>,
+      // Keep DOM focus on the tree; the row becomes the active descendant instead.
+      onMouseDown: (event: MouseEvent) => event.preventDefault(),
+    } as JSX.ButtonHTMLAttributes<HTMLButtonElement>,
   };
 }

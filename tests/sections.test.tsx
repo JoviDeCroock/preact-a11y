@@ -43,4 +43,14 @@ describe('collection section hooks', () => {
     expect(group).not.toHaveAttribute('aria-labelledby');
     expect(screen.getByRole('menuitem', { name: 'Save' })).toBeInTheDocument();
   });
+
+  it('ignores empty headings', () => {
+    function Empty() {
+      const section = useListBoxSection({ heading: '', 'aria-label': 'Unnamed' });
+      return <div {...section.groupProps} />;
+    }
+    render(<Empty />);
+    const group = screen.getByRole('group', { name: 'Unnamed' });
+    expect(group).not.toHaveAttribute('aria-labelledby');
+  });
 });

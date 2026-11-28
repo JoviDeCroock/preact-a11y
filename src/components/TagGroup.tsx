@@ -1,7 +1,14 @@
 import { createContext, Fragment, toChildArray } from 'preact';
 import type { ComponentChildren, Ref } from 'preact';
 import type { JSX } from '../preactTypes';
-import { useContext, useEffect, useId, useMemo, useRef, useState } from 'preact/hooks';
+import { useContext, useId, useRef, useState } from 'preact/hooks';
+import {
+  prefixSelectionManager,
+  useCollectionSelection,
+  type CollectionSelectionManager,
+  type DisabledBehavior,
+  type SelectionBehavior,
+} from '../collections/selection';
 import { useTag, useTagGroup } from '../collections/useTagGroup';
 import type { SelectionMode } from '../collections/useListBox';
 import { mergeRefs } from '../utils/mergeRefs';
@@ -9,12 +16,12 @@ import { mergeRefs } from '../utils/mergeRefs';
 interface TagContextValue {
   baseId: string;
   focusedKey?: string;
-  selectedKeys: Set<string>;
-  selectionMode: SelectionMode;
+  manager: CollectionSelectionManager;
   isDisabled: boolean;
+  disabledBehavior: DisabledBehavior;
   allowsRemoving: boolean;
+  hasListAction: boolean;
   focus(key: string): void;
-  select(key: string): void;
   action(key: string): void;
   remove(keys: Set<string>): void;
 }
@@ -33,8 +40,13 @@ export interface TagGroupProps extends Omit<
   isInvalid?: boolean;
   isDisabled?: boolean;
   selectionMode?: SelectionMode;
+  selectionBehavior?: SelectionBehavior;
   selectedKeys?: Iterable<string>;
   defaultSelectedKeys?: Iterable<string>;
+  disallowEmptySelection?: boolean;
+  disabledKeys?: Iterable<string>;
+  disabledBehavior?: DisabledBehavior;
+  escapeKeyBehavior?: 'clearSelection' | 'none';
   elementRef?: Ref<HTMLDivElement>;
   'aria-label'?: string;
   'aria-labelledby'?: string;
@@ -52,90 +64,86 @@ export function TagGroup({
   isInvalid,
   isDisabled = false,
   selectionMode = 'none',
+  selectionBehavior,
   selectedKeys,
   defaultSelectedKeys,
+  disallowEmptySelection,
+  disabledKeys,
+  disabledBehavior,
+  escapeKeyBehavior,
   elementRef,
   onSelectionChange,
   onAction,
   onRemove,
+  id,
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledby,
   ...domProps
 }: TagGroupProps) {
   const localRef = useRef<HTMLDivElement>(null);
   const baseId = `preact-a11y-tags-${useId()}`;
-  const [uncontrolled, setUncontrolled] = useState(() => new Set(defaultSelectedKeys));
-  const selection = useMemo(
-    () => (selectedKeys === undefined ? uncontrolled : new Set(selectedKeys)),
-    [selectedKeys, uncontrolled],
-  );
+  const prefix = `${baseId}-tag-`;
   const [focusedKey, setFocusedKey] = useState<string>();
   const tagCount = toChildArray(children).filter(
     (child) => typeof child === 'object' && child != null && child.type === Tag,
   ).length;
-  const previousKeys = useRef<string[]>([]);
-
-  function select(key: string) {
-    if (selectionMode === 'none' || isDisabled) return;
-    const next = new Set(selectionMode === 'single' ? [] : selection);
-    if (selectionMode === 'multiple' && next.has(key)) next.delete(key);
-    else next.add(key);
-    if (selectedKeys === undefined) setUncontrolled(next);
-    onSelectionChange?.(next);
-  }
+  const tags = () =>
+    Array.from(
+      localRef.current?.querySelectorAll<HTMLElement>('[role="row"][data-tag-key]') ?? [],
+    ).filter((tag) => tag.id.startsWith(prefix));
+  const manager = useCollectionSelection({
+    selectionMode,
+    selectionBehavior,
+    disallowEmptySelection,
+    selectedKeys,
+    defaultSelectedKeys,
+    onSelectionChange,
+    disabledKeys,
+    disabledBehavior,
+    isDisabled,
+    getKeys: () => tags().map((tag) => tag.dataset.tagKey!),
+    isItemDisabled: (key) =>
+      localRef.current?.ownerDocument.getElementById(`${prefix}${key}`)?.dataset.itemDisabled ===
+      'true',
+  });
 
   function remove(keys: Set<string>) {
     if (!isDisabled) onRemove?.(keys);
   }
 
-  useEffect(() => {
-    const current = Array.from(
-      localRef.current?.querySelectorAll<HTMLElement>('[data-tag-key]') ?? [],
-    ).map((element) => element.dataset.tagKey!);
-    if (focusedKey && !current.includes(focusedKey)) {
-      const oldIndex = previousKeys.current.indexOf(focusedKey);
-      const next = current[Math.min(Math.max(0, oldIndex), current.length - 1)];
-      setFocusedKey(next);
-      if (current.length === 0) localRef.current?.focus();
-    }
-    previousKeys.current = current;
-  }, [children, focusedKey]);
-
   const context: TagContextValue = {
     baseId,
     focusedKey,
-    selectedKeys: selection,
-    selectionMode,
+    manager,
     isDisabled,
+    disabledBehavior: disabledBehavior ?? 'all',
     allowsRemoving: Boolean(onRemove),
+    hasListAction: Boolean(onAction),
     focus: setFocusedKey,
-    select,
     action: (key) => onAction?.(key),
     remove,
   };
   const result = useTagGroup(
     {
-      focusedKey: focusedKey ? `${baseId}-tag-${focusedKey}` : undefined,
+      focusedKey: focusedKey ? `${prefix}${focusedKey}` : undefined,
       tagCount,
       selectionMode,
-      selectedKeys: new Set(Array.from(selection, (key) => `${baseId}-tag-${key}`)),
+      selectionBehavior,
+      selectionManager: prefixSelectionManager(manager, prefix),
       isDisabled,
+      escapeKeyBehavior,
+      disallowEmptySelection,
       label,
       description,
       errorMessage,
       isInvalid,
+      id: id as string | undefined,
       'aria-label': ariaLabel,
       'aria-labelledby': ariaLabelledby,
-      onFocusedKeyChange: (id) => setFocusedKey(id.replace(`${baseId}-tag-`, '')),
-      onSelectionAction: (id) => select(id.replace(`${baseId}-tag-`, '')),
-      onAction: onAction ? (id) => onAction(id.replace(`${baseId}-tag-`, '')) : undefined,
-      onClearSelection() {
-        const next = new Set<string>();
-        if (selectedKeys === undefined) setUncontrolled(next);
-        onSelectionChange?.(next);
-      },
+      onFocusedKeyChange: (domKey) => setFocusedKey(domKey.slice(prefix.length)),
+      onFocusedKeyClear: () => setFocusedKey(undefined),
       onRemove: onRemove
-        ? (ids) => remove(new Set(Array.from(ids, (id) => id.replace(`${baseId}-tag-`, ''))))
+        ? (ids) => remove(new Set(Array.from(ids, (domKey) => domKey.slice(prefix.length))))
         : undefined,
     },
     localRef,
@@ -144,7 +152,13 @@ export function TagGroup({
     <TagContext.Provider value={context}>
       <Fragment>
         {label != null && <span {...result.labelProps}>{label}</span>}
-        <div {...domProps} {...result.gridProps} ref={mergeRefs(localRef, elementRef)}>
+        <div
+          {...domProps}
+          {...result.gridProps}
+          data-disabled={isDisabled || undefined}
+          data-empty={tagCount === 0 || undefined}
+          ref={mergeRefs(localRef, elementRef)}
+        >
           {tagCount ? children : emptyState}
         </div>
         {description != null && <div {...result.descriptionProps}>{description}</div>}
@@ -161,23 +175,41 @@ export interface TagProps extends Omit<JSX.HTMLAttributes<HTMLDivElement>, 'id'>
   children: ComponentChildren;
   textValue?: string;
   isDisabled?: boolean;
+  onAction?: () => void;
 }
 
-export function Tag({ id, children, textValue, isDisabled = false, ...domProps }: TagProps) {
+export function Tag({
+  id,
+  children,
+  textValue,
+  isDisabled = false,
+  onAction,
+  ...domProps
+}: TagProps) {
   const context = useContext(TagContext);
   if (!context) throw new Error('Tag must be rendered inside <TagGroup>.');
+  const { manager } = context;
   const label = textValue ?? (typeof children === 'string' ? children : id);
-  const disabled = context.isDisabled || isDisabled;
+  const disabled =
+    context.isDisabled ||
+    manager.isDisabled(id) ||
+    (isDisabled && context.disabledBehavior === 'all');
+  const hasAction = Boolean(onAction) || context.hasListAction;
   const result = useTag({
     id: `${context.baseId}-tag-${id}`,
     key: id,
     label,
-    isSelected: context.selectionMode === 'none' ? undefined : context.selectedKeys.has(id),
+    textValue: textValue ?? (typeof children === 'string' ? children : undefined),
+    selectionManager: manager,
     isFocused: context.focusedKey === id,
     isDisabled: disabled,
     allowsRemoving: context.allowsRemoving,
-    onSelect: context.select,
-    onAction: context.action,
+    onAction: hasAction
+      ? () => {
+          onAction?.();
+          context.action(id);
+        }
+      : undefined,
     onFocus: context.focus,
     onRemove: () => context.remove(new Set([id])),
   });
@@ -185,7 +217,10 @@ export function Tag({ id, children, textValue, isDisabled = false, ...domProps }
     <div
       {...domProps}
       {...result.rowProps}
+      data-allows-removing={result.allowsRemoving || undefined}
+      data-disabled={disabled || undefined}
       data-focused={result.isFocused || undefined}
+      data-item-disabled={isDisabled || undefined}
       data-selected={result.isSelected || undefined}
       data-tag-key={id}
       data-text-value={label}

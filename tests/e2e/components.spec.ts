@@ -247,14 +247,16 @@ test('components support pointer and keyboard interaction', async ({ page }) => 
   await toggleButton.press('Space');
   await expect(toggleButton).toHaveAttribute('aria-pressed', 'true');
 
-  const alignLeft = page.getByRole('button', { name: 'Align left' });
+  // Single-selection toggle button groups are radio groups, matching React Aria.
+  await expect(page.getByRole('radiogroup', { name: 'Text alignment' })).toBeVisible();
+  const alignLeft = page.getByRole('radio', { name: 'Align left' });
   await alignLeft.focus();
   await alignLeft.press('ArrowRight');
-  const alignCenter = page.getByRole('button', { name: 'Align center' });
+  const alignCenter = page.getByRole('radio', { name: 'Align center' });
   await expect(alignCenter).toBeFocused();
   await alignCenter.press('Space');
-  await expect(alignLeft).toHaveAttribute('aria-pressed', 'false');
-  await expect(alignCenter).toHaveAttribute('aria-pressed', 'true');
+  await expect(alignLeft).toHaveAttribute('aria-checked', 'false');
+  await expect(alignCenter).toHaveAttribute('aria-checked', 'true');
 
   const tooltipTrigger = page.getByRole('button', { name: 'Copy share link' });
   await tooltipTrigger.focus();
@@ -294,7 +296,8 @@ test('components support pointer and keyboard interaction', async ({ page }) => 
 
   await popoverTrigger.click();
   popover = page.getByRole('dialog', { name: 'Account help' });
-  await page.locator('.popover-underlay').click({ position: { x: 5, y: 5 } });
+  // The underlay is inert while the modal popover is open; click through it at the page corner.
+  await page.mouse.click(5, 5);
   await expect(popover).toBeHidden();
 
   const link = page.getByRole('link', { name: 'Learn more' });
@@ -375,7 +378,10 @@ test('components support pointer and keyboard interaction', async ({ page }) => 
 
   const contributors = page.getByRole('grid', { name: 'Contributors' });
   await contributors.focus();
+  // Focus starts on the first body cell (as in React Aria); move to the Name column header.
+  await expect(contributors).toHaveAttribute('aria-activedescendant', /ada/);
   await contributors.press('ArrowRight');
+  await contributors.press('ArrowUp');
   await contributors.press('Enter');
   const nameHeader = page.getByRole('columnheader', { name: /Name/ });
   await expect(nameHeader).toHaveAttribute('aria-sort', 'ascending');
@@ -450,6 +456,7 @@ test('fixture has no automatically detectable accessibility violations', async (
 
   const tooltipTrigger = page.getByRole('button', { name: 'Copy share link' });
   await tooltipTrigger.focus();
+  await expect(page.getByRole('tooltip')).toBeVisible();
   expect((await new AxeBuilder({ page }).include('[role="tooltip"]').analyze()).violations).toEqual(
     [],
   );

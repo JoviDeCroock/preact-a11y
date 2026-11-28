@@ -16,7 +16,8 @@ export interface ListBoxSectionAria {
 /** Provides listbox section wrapper, visual heading, and labeled group semantics. */
 export function useListBoxSection(props: AriaListBoxSectionProps): ListBoxSectionAria {
   const headingId = useId();
-  const hasHeading = props.heading != null;
+  // Like React Aria, an empty heading ('' / false) does not label the group.
+  const hasHeading = props.heading != null && props.heading !== false && props.heading !== '';
   return {
     itemProps: { role: 'presentation' as const },
     headingProps: hasHeading

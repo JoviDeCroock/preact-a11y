@@ -258,7 +258,14 @@ function renderCollection<Value>(props: CollectionProps<Value>) {
 export function Collection<Value>(props: CollectionProps<Value>) {
   const rendered = useMemo(
     () => renderCollection(props),
-    [props.items, props.children, props.idScope, props.addIdAndValue, props.dependencies],
+    // `dependencies` invalidates the rendered items by value, like React Aria's Collection.
+    [
+      props.items,
+      props.children,
+      props.idScope,
+      props.addIdAndValue,
+      ...(props.dependencies ?? []),
+    ],
   );
   return <Fragment>{rendered}</Fragment>;
 }

@@ -9,6 +9,7 @@ import { useOverlayTrigger, type OverlayTriggerType } from '../overlays/useOverl
 import type { Placement } from '../overlays/useOverlayPosition';
 import { mergeProps } from '../utils/mergeProps';
 import { mergeRefs } from '../utils/mergeRefs';
+import { useId } from '../utils/useId';
 
 export interface PopoverProps extends Omit<
   AriaPopoverProps,
@@ -26,6 +27,7 @@ export interface PopoverProps extends Omit<
   showArrow?: boolean;
   elementRef?: Ref<HTMLDivElement>;
   'aria-label'?: string;
+  'aria-labelledby'?: string;
   onOpenChange?: (isOpen: boolean) => void;
 }
 
@@ -44,6 +46,7 @@ export function Popover({
   isNonModal,
   isDismissable = true,
   'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledby,
   onOpenChange,
   ...props
 }: PopoverProps) {
@@ -73,9 +76,11 @@ export function Popover({
     onClose: close,
   });
   const childProps = children.props as JSX.HTMLAttributes<HTMLElement>;
+  const triggerId = useId(typeof childProps.id === 'string' ? childProps.id : undefined);
   const mergedTriggerProps = mergeProps(
     childProps as Record<string, unknown>,
     trigger.triggerProps as Record<string, unknown>,
+    { id: triggerId },
   ) as JSX.HTMLAttributes<HTMLElement> & {
     ref?: Ref<HTMLElement>;
     elementRef?: Ref<HTMLElement>;
@@ -99,6 +104,9 @@ export function Popover({
             {...trigger.overlayProps}
             {...popover.popoverProps}
             aria-label={ariaLabel}
+            aria-labelledby={
+              ariaLabelledby ?? (ariaLabel || type !== 'dialog' ? undefined : triggerId)
+            }
             className={className}
             data-placement={popover.placement ?? undefined}
             ref={mergeRefs(popoverRef, elementRef)}

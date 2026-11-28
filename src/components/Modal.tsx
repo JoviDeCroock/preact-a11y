@@ -1,12 +1,12 @@
 import type { ComponentChildren, Ref } from 'preact';
 import type { JSX } from '../preactTypes';
-import { useEffect, useRef } from 'preact/hooks';
-import { ariaHideOutside } from '../overlays/ariaHideOutside';
+import { useRef } from 'preact/hooks';
 import { DismissButton } from '../overlays/DismissButton';
-import { FocusScope } from '../overlays/FocusScope';
-import { useModal, type AriaModalProps } from '../overlays/useModal';
-import { useOverlay, type AriaOverlayProps } from '../overlays/useOverlay';
-import { usePreventScroll } from '../overlays/usePreventScroll';
+import { FocusScope, type FocusScopeRestoreFocus } from '../overlays/FocusScope';
+import type { AriaModalProps } from '../overlays/useModal';
+import { useModalOverlay } from '../overlays/useModalOverlay';
+import type { AriaOverlayProps } from '../overlays/useOverlay';
+import { mergeProps } from '../utils/mergeProps';
 import { mergeRefs } from '../utils/mergeRefs';
 
 export interface ModalProps
@@ -16,7 +16,14 @@ export interface ModalProps
     Omit<JSX.HTMLAttributes<HTMLDivElement>, keyof AriaModalProps | keyof AriaOverlayProps> {
   children: ComponentChildren;
   elementRef?: Ref<HTMLDivElement>;
+  /** Whether to prevent the page from scrolling while open. @default true */
   shouldPreventScroll?: boolean;
+  /** Whether the modal is performing an entry animation (outside content stays exposed). */
+  isEntering?: boolean;
+  /** Where focus goes when the modal closes. @default true */
+  restoreFocus?: FocusScopeRestoreFocus;
+  /** Label of the visually hidden dismiss button rendered when `isDismissable`. */
+  dismissButtonLabel?: string;
 }
 
 export function Modal({
@@ -25,46 +32,87 @@ export function Modal({
   isOpen = true,
   isDismissable = false,
   isKeyboardDismissDisabled,
+  isEntering,
   shouldCloseOnInteractOutside,
   shouldPreventScroll = true,
+  restoreFocus = true,
+  dismissButtonLabel = 'Dismiss dialog',
+  onClose,
+  role,
+  'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledby,
+  'aria-describedby': ariaDescribedby,
+  isDisabled: _isDisabled,
+  shouldCloseOnBlur: _shouldCloseOnBlur,
+  ...domProps
+}: ModalProps) {
+  return isOpen ? (
+    <FocusScope autoFocus contain restoreFocus={restoreFocus}>
+      <ModalInner
+        {...domProps}
+        aria-describedby={ariaDescribedby}
+        aria-label={ariaLabel}
+        aria-labelledby={ariaLabelledby}
+        dismissButtonLabel={dismissButtonLabel}
+        elementRef={elementRef}
+        isDismissable={isDismissable}
+        isEntering={isEntering}
+        isKeyboardDismissDisabled={isKeyboardDismissDisabled}
+        onClose={onClose}
+        role={role}
+        shouldCloseOnInteractOutside={shouldCloseOnInteractOutside}
+        shouldPreventScroll={shouldPreventScroll}
+      >
+        {children}
+      </ModalInner>
+    </FocusScope>
+  ) : null;
+}
+
+function ModalInner({
+  children,
+  elementRef,
+  isDismissable,
+  isKeyboardDismissDisabled,
+  isEntering,
+  shouldCloseOnInteractOutside,
+  shouldPreventScroll,
+  dismissButtonLabel,
   onClose,
   role,
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledby,
   'aria-describedby': ariaDescribedby,
   ...domProps
-}: ModalProps) {
+}: Omit<ModalProps, 'isOpen' | 'restoreFocus'>) {
   const localRef = useRef<HTMLDivElement>(null);
-  const { overlayProps } = useOverlay(
+  const { modalProps } = useModalOverlay(
     {
-      isOpen,
+      isOpen: true,
       isDismissable,
       isKeyboardDismissDisabled,
+      isEntering,
       shouldCloseOnInteractOutside,
+      shouldPreventScroll,
       onClose,
+      role,
+      'aria-label': ariaLabel,
+      'aria-labelledby': ariaLabelledby,
+      'aria-describedby': ariaDescribedby,
     },
     localRef,
   );
-  const { modalProps } = useModal({
-    role,
-    'aria-label': ariaLabel,
-    'aria-labelledby': ariaLabelledby,
-    'aria-describedby': ariaDescribedby,
-  });
-  usePreventScroll({ isDisabled: !isOpen || !shouldPreventScroll });
-  useEffect(() => {
-    if (!isOpen || !localRef.current) return;
-    return ariaHideOutside([localRef.current]);
-  }, [isOpen]);
-
-  if (!isOpen) return null;
 
   return (
-    <FocusScope autoFocus contain restoreFocus>
-      <div {...domProps} {...overlayProps} {...modalProps} ref={mergeRefs(localRef, elementRef)}>
-        {children}
-        {isDismissable && <DismissButton label="Dismiss dialog" onDismiss={() => onClose?.()} />}
-      </div>
-    </FocusScope>
+    <div
+      {...(mergeProps(
+        domProps as Record<string, unknown>,
+        modalProps as Record<string, unknown>,
+      ) as JSX.HTMLAttributes<HTMLDivElement>)}
+      ref={mergeRefs(localRef, elementRef)}
+    >
+      {children}
+      {isDismissable && <DismissButton label={dismissButtonLabel} onDismiss={() => onClose?.()} />}
+    </div>
   );
 }

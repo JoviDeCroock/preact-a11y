@@ -9,5 +9,17 @@
     "browser": true,
     "node": true
   },
-  "ignorePatterns": ["dist/**", "playwright-report/**", "test-results/**"]
+  "ignorePatterns": ["dist/**", "playwright-report/**", "test-results/**"],
+  "overrides": [
+    {
+      "files": ["tests/**"],
+      "rules": {
+        "unicorn/consistent-function-scoping": "off",
+        "no-shadow": "off"
+      }
+    }
+  ],
+  "rules": {
+    "unicorn/no-array-sort": "off"
+  }
 }

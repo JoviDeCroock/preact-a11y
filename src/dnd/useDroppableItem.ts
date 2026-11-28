@@ -1,12 +1,12 @@
 import type { JSX, RefObject } from '../preactTypes';
-import { useMemo } from 'preact/hooks';
 import type { DropTarget } from '../collections/delegates';
-import { useDrop } from './useDrop';
+import { useDropInternal } from './useDrop';
 import {
   dispatchCollectionDrop,
   getCollectionDropOperation,
   getDroppableTarget,
   getDroppableRegistration,
+  navigateCollectionDropTarget,
   setDroppableTarget,
   type DroppableCollectionEventBase,
   type DroppableCollectionState,
@@ -39,41 +39,45 @@ export function useDroppableItem(
   ref: RefObject<HTMLElement>,
 ): DroppableItemResult {
   const registration = getDroppableRegistration(state);
-  const targetRef = useMemo<RefObject<HTMLElement>>(
-    () => ({
-      get current() {
-        return options.activateButtonRef?.current ?? ref.current;
+  const drop = useDropInternal(
+    {
+      ref,
+      isDisabled: state.isDisabled || !registration,
+      getDropOperation(types, allowed) {
+        const current = getDroppableRegistration(state);
+        if (!current) return 'cancel';
+        return getCollectionDropOperation(current, options.target, types, allowed);
       },
-    }),
-    [options.activateButtonRef, ref],
+      onDropEnter(event) {
+        setDroppableTarget(state, options.target);
+        getDroppableRegistration(state)?.options.onDropEnter?.(withTarget(event, options.target));
+      },
+      onDropMove(event) {
+        getDroppableRegistration(state)?.options.onDropMove?.(withTarget(event, options.target));
+      },
+      onDropActivate(event) {
+        getDroppableRegistration(state)?.options.onDropActivate?.(
+          withTarget(event, options.target),
+        );
+      },
+      onDropExit(event) {
+        getDroppableRegistration(state)?.options.onDropExit?.(withTarget(event, options.target));
+        if (state.isDropTarget(options.target) || getDroppableTarget(state) === options.target) {
+          setDroppableTarget(state, null);
+        }
+      },
+      onDrop(event) {
+        const current = getDroppableRegistration(state);
+        if (current) dispatchCollectionDrop(current, options.target, event);
+        setDroppableTarget(state, null);
+      },
+    },
+    {
+      collection: { state, target: options.target },
+      activateButtonRef: options.activateButtonRef,
+      onKeyDown: (event) => navigateCollectionDropTarget(state, options.target, event),
+    },
   );
-  const drop = useDrop({
-    ref: targetRef,
-    isDisabled: state.isDisabled || !registration,
-    getDropOperation(types, allowed) {
-      if (!registration) return 'cancel';
-      setDroppableTarget(state, options.target);
-      return getCollectionDropOperation(registration, options.target, types, allowed);
-    },
-    onDropEnter(event) {
-      setDroppableTarget(state, options.target);
-      registration?.options.onDropEnter?.(withTarget(event, options.target));
-    },
-    onDropMove(event) {
-      registration?.options.onDropMove?.(withTarget(event, options.target));
-    },
-    onDropActivate(event) {
-      registration?.options.onDropActivate?.(withTarget(event, options.target));
-    },
-    onDropExit(event) {
-      registration?.options.onDropExit?.(withTarget(event, options.target));
-      if (state.isDropTarget(options.target)) setDroppableTarget(state, null);
-    },
-    onDrop(event) {
-      if (registration) dispatchCollectionDrop(registration, options.target, event);
-      setDroppableTarget(state, null);
-    },
-  });
 
   return {
     dropProps: {

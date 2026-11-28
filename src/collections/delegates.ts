@@ -275,80 +275,123 @@ export class ListDropTargetDelegate {
     this.direction = options.direction ?? 'ltr';
   }
 
+  private primaryStart(rect: DOMRect) {
+    return this.orientation === 'horizontal' ? rect.left : rect.top;
+  }
+
+  private primaryEnd(rect: DOMRect) {
+    return this.orientation === 'horizontal' ? rect.right : rect.bottom;
+  }
+
+  private secondaryStart(rect: DOMRect) {
+    return this.orientation === 'horizontal' ? rect.top : rect.left;
+  }
+
+  private secondaryEnd(rect: DOMRect) {
+    return this.orientation === 'horizontal' ? rect.bottom : rect.right;
+  }
+
+  private flowStart(rect: DOMRect) {
+    return this.layout === 'stack' ? this.primaryStart(rect) : this.secondaryStart(rect);
+  }
+
+  private flowEnd(rect: DOMRect) {
+    return this.layout === 'stack' ? this.primaryEnd(rect) : this.secondaryEnd(rect);
+  }
+
+  /**
+   * Resolves the drop target under a point. `x` and `y` are viewport coordinates, matching the
+   * coordinates reported by drop events.
+   */
   getDropTargetFromPoint(
     x: number,
     y: number,
     isValidDropTarget: (target: DropTarget) => boolean,
   ): DropTarget {
     const root = this.ref.current;
-    const items = [...this.collection].filter((item) => item.type !== 'section');
-    if (!root || !items.length) return { type: 'root' };
-    const elements = new Map<CollectionKey, HTMLElement>();
-    for (const element of root.querySelectorAll<HTMLElement>('[data-key]')) {
-      const item = items.find(({ key }) => String(key) === element.dataset.key);
-      if (item) elements.set(item.key, element);
+    if (!root) return { type: 'root' };
+    const items = [...this.collection].filter((item) => item.type == null || item.type === 'item');
+    if (!items.length) return { type: 'root' };
+
+    const collectionId = root.dataset.collection;
+    const elements = new Map<string, HTMLElement>();
+    for (const element of root.querySelectorAll<HTMLElement>(
+      collectionId ? `[data-collection="${cssEscape(collectionId)}"]` : '[data-key]',
+    )) {
+      if (element.dataset.key != null) elements.set(element.dataset.key, element);
     }
 
-    const primaryPoint = this.orientation === 'horizontal' ? x : y;
-    const flowPoint =
-      this.layout === 'stack' ? primaryPoint : this.orientation === 'horizontal' ? y : x;
-    const isFlowRTL =
-      this.direction === 'rtl' &&
-      ((this.layout === 'stack' && this.orientation === 'horizontal') ||
-        (this.layout === 'grid' && this.orientation === 'vertical'));
+    const primary = this.orientation === 'horizontal' ? x : y;
+    const secondary = this.orientation === 'horizontal' ? y : x;
+    const flow = this.layout === 'stack' ? primary : secondary;
+    const isPrimaryRTL = this.orientation === 'horizontal' && this.direction === 'rtl';
+    const isSecondaryRTL =
+      this.layout === 'grid' && this.orientation === 'vertical' && this.direction === 'rtl';
+    const isFlowRTL = this.layout === 'stack' ? isPrimaryRTL : isSecondaryRTL;
+    const before = isFlowRTL ? 'after' : 'before';
+    const after = isFlowRTL ? 'before' : 'after';
 
-    for (const item of items) {
-      const rect = elements.get(item.key)?.getBoundingClientRect();
-      if (!rect || x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) continue;
-      const flowStart =
-        this.layout === 'stack'
-          ? this.orientation === 'horizontal'
-            ? rect.left
-            : rect.top
-          : this.orientation === 'horizontal'
-            ? rect.top
-            : rect.left;
-      const flowEnd =
-        this.layout === 'stack'
-          ? this.orientation === 'horizontal'
-            ? rect.right
-            : rect.bottom
-          : this.orientation === 'horizontal'
-            ? rect.bottom
-            : rect.right;
-      const on: DropTarget = { type: 'item', key: item.key, dropPosition: 'on' };
-      const before = { ...on, dropPosition: isFlowRTL ? 'after' : 'before' } as DropTarget;
-      const after = { ...on, dropPosition: isFlowRTL ? 'before' : 'after' } as DropTarget;
-      if (isValidDropTarget(on)) {
-        if (flowPoint <= flowStart + 5 && isValidDropTarget(before)) return before;
-        if (flowPoint >= flowEnd - 5 && isValidDropTarget(after)) return after;
-        return on;
+    // Binary search over the items in layout order. Positions are validated in logical terms
+    // (before/after the item in the collection) and then mapped to the visual side for RTL.
+    let low = 0;
+    let high = items.length;
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      const item = items[mid]!;
+      const element = elements.get(String(item.key));
+      if (!element) break;
+      const rect = element.getBoundingClientRect();
+      // Whether the item lies before the point in layout order, or null when the point is on it.
+      let isGreater: boolean | null = null;
+      if (primary < this.primaryStart(rect)) isGreater = isPrimaryRTL;
+      else if (primary > this.primaryEnd(rect)) isGreater = !isPrimaryRTL;
+      else if (secondary < this.secondaryStart(rect)) isGreater = isSecondaryRTL;
+      else if (secondary > this.secondaryEnd(rect)) isGreater = !isSecondaryRTL;
+      if (isGreater === true) low = mid + 1;
+      else if (isGreater === false) high = mid;
+      else {
+        const target: DropTarget = { type: 'item', key: item.key, dropPosition: 'on' };
+        const isValid = (dropPosition: 'before' | 'after') =>
+          isValidDropTarget({ ...target, dropPosition } as DropTarget);
+        if (isValidDropTarget(target)) {
+          // Dropping on the item is accepted; use before/after within 5px of its edges.
+          if (flow <= this.flowStart(rect) + 5 && isValid(before)) {
+            return { ...target, dropPosition: before } as DropTarget;
+          }
+          if (flow >= this.flowEnd(rect) - 5 && isValid(after)) {
+            return { ...target, dropPosition: after } as DropTarget;
+          }
+        } else {
+          // Otherwise pick the side of the item the point is closest to.
+          const midpoint = this.flowStart(rect) + (this.flowEnd(rect) - this.flowStart(rect)) / 2;
+          if (flow <= midpoint && isValid(before)) {
+            return { ...target, dropPosition: before } as DropTarget;
+          }
+          if (flow >= midpoint && isValid(after)) {
+            return { ...target, dropPosition: after } as DropTarget;
+          }
+        }
+        return target;
       }
-      const midpoint = flowStart + (flowEnd - flowStart) / 2;
-      if (flowPoint <= midpoint && isValidDropTarget(before)) return before;
-      if (isValidDropTarget(after)) return after;
-      return { type: 'root' };
     }
 
-    const positioned = items
-      .map((item) => ({ item, rect: elements.get(item.key)?.getBoundingClientRect() }))
-      .filter((entry): entry is { item: CollectionNode; rect: DOMRect } => Boolean(entry.rect));
-    if (!positioned.length) return { type: 'root' };
-    const first = positioned[0]!;
-    const last = positioned.at(-1)!;
-    const firstStart = this.orientation === 'horizontal' ? first.rect.left : first.rect.top;
-    const target = primaryPoint < firstStart ? first.item : last.item;
+    // The point is between or outside the items: drop next to the nearest one.
+    const item = items[Math.min(low, items.length - 1)]!;
+    const rect = elements.get(String(item.key))?.getBoundingClientRect();
+    const isBefore =
+      rect &&
+      (primary < this.primaryStart(rect) ||
+        Math.abs(flow - this.flowStart(rect)) < Math.abs(flow - this.flowEnd(rect)));
     return {
       type: 'item',
-      key: target.key,
-      dropPosition:
-        primaryPoint < firstStart
-          ? isFlowRTL
-            ? 'after'
-            : 'before'
-          : isFlowRTL
-            ? 'before'
-            : 'after',
-    };
+      key: item.key,
+      dropPosition: isBefore ? before : after,
+    } as DropTarget;
   }
+}
+
+function cssEscape(value: string) {
+  return typeof CSS !== 'undefined' && CSS.escape
+    ? CSS.escape(value)
+    : value.replace(/["\\]/g, '\\$&');
 }

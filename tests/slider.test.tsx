@@ -1,8 +1,8 @@
 import { render, screen } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { I18nProvider } from '../src';
-import { Slider } from '../src/components';
+import { I18nProvider } from '../src/i18n/I18nProvider';
+import { Slider } from '../src/components/Slider';
 
 describe('Slider', () => {
   it('supports keyboard changes, bounds, steps, and change-end events', async () => {

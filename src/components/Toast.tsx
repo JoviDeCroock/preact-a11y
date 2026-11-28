@@ -65,7 +65,16 @@ export interface ToastRegionProps {
   onDismiss: (id: string) => void;
 }
 
-export function ToastRegion({
+/**
+ * Renders the toast region landmark while there are toasts. The region mounts with its first toast
+ * and unmounts (restoring focus) after the last one, like React Aria Components.
+ */
+export function ToastRegion(props: ToastRegionProps) {
+  if (props.toasts.length === 0) return null;
+  return <ToastRegionInner {...props} />;
+}
+
+function ToastRegionInner({
   toasts,
   className,
   toastClassName,
@@ -79,7 +88,6 @@ export function ToastRegion({
     { toastIds: toasts.map((toast) => toast.id), 'aria-label': ariaLabel },
     localRef,
   );
-  if (toasts.length === 0) return null;
   return (
     <div {...regionProps} className={className} ref={mergeRefs(localRef, elementRef)}>
       {toasts.map((toast) => (

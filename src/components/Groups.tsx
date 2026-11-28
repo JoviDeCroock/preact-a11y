@@ -1,171 +1,259 @@
 import { createContext } from 'preact';
 import type { ComponentChildren, Ref } from 'preact';
-import { useContext, useRef, useState } from 'preact/hooks';
-import { useCheckboxGroup, type AriaCheckboxGroupProps } from '../groups/useCheckboxGroup';
+import { useContext, useRef } from 'preact/hooks';
+import { useComponentValidationBehavior } from '../forms/Form';
+import { resolveErrorMessage } from '../forms/useFormValidation';
+import {
+  useCheckboxGroup,
+  useCheckboxGroupItem,
+  type AriaCheckboxGroupProps,
+  type CheckboxGroupState,
+} from '../groups/useCheckboxGroup';
 import {
   useToggleButtonGroup,
+  useToggleButtonGroupItem,
+  useToggleGroupState,
   type AriaToggleButtonGroupProps,
+  type ToggleGroupState,
 } from '../groups/useToggleButtonGroup';
 import { mergeRefs } from '../utils/mergeRefs';
-import { Checkbox, type CheckboxProps } from './Checkbox';
-import { ToggleButton, type ToggleButtonProps } from './ToggleButton';
+import type { CheckboxProps } from './Checkbox';
+import type { ToggleButtonProps } from './ToggleButton';
 
-interface CheckboxContextValue {
-  values: Set<string>;
-  isDisabled: boolean;
-  isReadOnly: boolean;
-  name?: string;
-  toggle(value: string, selected: boolean): void;
-}
+const CheckboxContext = createContext<CheckboxGroupState | null>(null);
 
-const CheckboxContext = createContext<CheckboxContextValue | null>(null);
-
-export interface CheckboxGroupProps extends AriaCheckboxGroupProps {
+export interface CheckboxGroupProps extends Omit<
+  AriaCheckboxGroupProps,
+  'value' | 'defaultValue' | 'onChange'
+> {
   children: ComponentChildren;
   value?: Iterable<string>;
   defaultValue?: Iterable<string>;
-  name?: string;
   className?: string;
   onChange?: (values: Set<string>) => void;
 }
 
+/** An unstyled group of checkboxes sharing a name, selection, and validation. */
 export function CheckboxGroup({
   children,
   value,
   defaultValue,
-  name,
   className,
   label,
   description,
   errorMessage,
-  isInvalid,
   isRequired,
   isDisabled = false,
   isReadOnly = false,
   orientation = 'vertical',
+  validationBehavior,
   onChange,
+  ...props
 }: CheckboxGroupProps) {
-  const [uncontrolled, setUncontrolled] = useState(() => new Set(defaultValue));
-  const values = value === undefined ? uncontrolled : new Set(value);
+  const behavior = useComponentValidationBehavior(validationBehavior);
   const result = useCheckboxGroup({
+    ...props,
     label,
     description,
     errorMessage,
-    isInvalid,
     isRequired,
     isDisabled,
     isReadOnly,
     orientation,
+    validationBehavior: behavior,
+    value: value === undefined ? undefined : [...value],
+    defaultValue: defaultValue === undefined ? undefined : [...defaultValue],
+    onChange: onChange && ((next) => onChange(new Set(next))),
   });
-  const context: CheckboxContextValue = {
-    values,
-    isDisabled,
-    isReadOnly,
-    name,
-    toggle(key, selected) {
-      const next = new Set(values);
-      if (selected) next.add(key);
-      else next.delete(key);
-      if (value === undefined) setUncontrolled(next);
-      onChange?.(next);
-    },
-  };
+  const error = result.isInvalid
+    ? resolveErrorMessage(errorMessage, {
+        isInvalid: result.isInvalid,
+        validationErrors: result.validationErrors,
+        validationDetails: result.validationDetails,
+      })
+    : null;
   return (
-    <div {...result.groupProps} className={className} data-orientation={orientation}>
+    <div
+      {...result.groupProps}
+      className={className}
+      data-disabled={isDisabled || undefined}
+      data-invalid={result.isInvalid || undefined}
+      data-orientation={orientation}
+      data-readonly={isReadOnly || undefined}
+      data-required={isRequired || undefined}
+    >
       {label != null && <span {...result.labelProps}>{label}</span>}
-      <CheckboxContext.Provider value={context}>{children}</CheckboxContext.Provider>
+      <CheckboxContext.Provider value={result.state}>{children}</CheckboxContext.Provider>
       {description != null && <div {...result.descriptionProps}>{description}</div>}
-      {isInvalid && errorMessage != null && <div {...result.errorMessageProps}>{errorMessage}</div>}
+      {error != null && error !== false && <div {...result.errorMessageProps}>{error}</div>}
     </div>
   );
 }
 
 export interface CheckboxGroupItemProps extends Omit<
   CheckboxProps,
-  'isSelected' | 'name' | 'onChange'
+  'isSelected' | 'defaultSelected' | 'name'
 > {
   value: string;
 }
 
+/** A checkbox rendered inside a `CheckboxGroup`. */
 export function CheckboxGroupItem({
+  children,
+  className,
+  elementRef,
+  inputClassName,
+  id,
   value,
+  isIndeterminate,
   isDisabled,
   isReadOnly,
-  ...props
+  isRequired,
+  isInvalid,
+  validationState,
+  validationBehavior,
+  validate,
+  form,
+  description,
+  errorMessage,
+  onChange,
+  'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledby,
+  'aria-describedby': ariaDescribedby,
+  'aria-details': ariaDetails,
+  'aria-errormessage': ariaErrormessage,
+  'aria-controls': ariaControls,
+  ...inputDOMProps
 }: CheckboxGroupItemProps) {
   const group = useContext(CheckboxContext);
   if (!group) throw new Error('CheckboxGroupItem must be rendered inside <CheckboxGroup>.');
+  const localRef = useRef<HTMLInputElement>(null);
+  const result = useCheckboxGroupItem(
+    {
+      id,
+      value,
+      isIndeterminate,
+      isDisabled,
+      isReadOnly,
+      isRequired,
+      isInvalid,
+      validationState,
+      validationBehavior,
+      validate,
+      form,
+      description,
+      errorMessage,
+      onChange,
+      'aria-label': ariaLabel,
+      'aria-labelledby': ariaLabelledby,
+      'aria-describedby': ariaDescribedby,
+      'aria-details': ariaDetails,
+      'aria-errormessage': ariaErrormessage,
+      'aria-controls': ariaControls,
+    },
+    group,
+    localRef,
+  );
+  const error =
+    result.isInvalid && errorMessage != null
+      ? resolveErrorMessage(errorMessage, {
+          isInvalid: result.isInvalid,
+          validationErrors: result.validationErrors,
+          validationDetails: result.validationDetails,
+        })
+      : null;
   return (
-    <Checkbox
-      {...props}
-      isDisabled={group.isDisabled || isDisabled}
-      isReadOnly={group.isReadOnly || isReadOnly}
-      isSelected={group.values.has(value)}
-      name={group.name}
-      value={value}
-      onChange={(selected) => group.toggle(value, selected)}
-    />
+    <>
+      <label
+        className={className}
+        data-disabled={result.isDisabled || undefined}
+        data-indeterminate={isIndeterminate || undefined}
+        data-invalid={result.isInvalid || undefined}
+        data-readonly={result.isReadOnly || undefined}
+        data-required={(isRequired ?? group.isRequired) || undefined}
+        data-selected={result.isSelected || undefined}
+      >
+        <input
+          {...inputDOMProps}
+          {...result.inputProps}
+          className={inputClassName}
+          ref={mergeRefs(localRef, elementRef)}
+        />
+        {children}
+      </label>
+      {description != null && <div {...result.descriptionProps}>{description}</div>}
+      {error != null && error !== false && <div {...result.errorMessageProps}>{error}</div>}
+    </>
   );
 }
 
-interface ToggleContextValue {
-  values: Set<string>;
-  isDisabled: boolean;
-  toggle(key: string, selected: boolean): void;
-}
-
-const ToggleContext = createContext<ToggleContextValue | null>(null);
+const ToggleContext = createContext<ToggleGroupState | null>(null);
 
 export interface ToggleButtonGroupProps extends AriaToggleButtonGroupProps {
   children: ComponentChildren;
+  /** @default 'single' */
   selectionMode?: 'single' | 'multiple';
   value?: Iterable<string>;
   defaultValue?: Iterable<string>;
+  /** Alias of `value`, matching React Aria Components. */
+  selectedKeys?: Iterable<string>;
+  /** Alias of `defaultValue`, matching React Aria Components. */
+  defaultSelectedKeys?: Iterable<string>;
   disallowEmptySelection?: boolean;
   className?: string;
   elementRef?: Ref<HTMLDivElement>;
   onChange?: (values: Set<string>) => void;
+  /** Alias of `onChange`, matching React Aria Components. */
+  onSelectionChange?: (keys: Set<string>) => void;
 }
 
+/**
+ * An unstyled group of toggle buttons. Single selection is exposed as a `radiogroup` of radios;
+ * multiple selection as a `toolbar` of pressed buttons.
+ */
 export function ToggleButtonGroup({
   children,
   selectionMode = 'single',
   value,
   defaultValue,
+  selectedKeys,
+  defaultSelectedKeys,
   disallowEmptySelection,
   isDisabled = false,
   orientation = 'horizontal',
   className,
   elementRef,
   onChange,
+  onSelectionChange,
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledby,
 }: ToggleButtonGroupProps) {
-  const [uncontrolled, setUncontrolled] = useState(() => new Set(defaultValue));
-  const values = value === undefined ? uncontrolled : new Set(value);
+  const state = useToggleGroupState({
+    selectionMode,
+    selectedKeys: value ?? selectedKeys,
+    defaultSelectedKeys: defaultValue ?? defaultSelectedKeys,
+    disallowEmptySelection,
+    isDisabled,
+    onSelectionChange(keys) {
+      onChange?.(keys);
+      onSelectionChange?.(keys);
+    },
+  });
   const localRef = useRef<HTMLDivElement>(null);
   const { groupProps } = useToggleButtonGroup(
     { orientation, isDisabled, 'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledby },
+    state,
     localRef,
   );
-  const context: ToggleContextValue = {
-    values,
-    isDisabled,
-    toggle(key, selected) {
-      const next = new Set(values);
-      if (selected) {
-        if (selectionMode === 'single') next.clear();
-        next.add(key);
-      } else if (!disallowEmptySelection || values.size > 1) {
-        next.delete(key);
-      }
-      if (value === undefined) setUncontrolled(next);
-      onChange?.(next);
-    },
-  };
   return (
-    <ToggleContext.Provider value={context}>
-      <div {...groupProps} className={className} ref={mergeRefs(localRef, elementRef)}>
+    <ToggleContext.Provider value={state}>
+      <div
+        {...groupProps}
+        className={className}
+        data-disabled={isDisabled || undefined}
+        data-orientation={orientation}
+        ref={mergeRefs(localRef, elementRef)}
+      >
         {children}
       </div>
     </ToggleContext.Provider>
@@ -174,21 +262,44 @@ export function ToggleButtonGroup({
 
 export interface ToggleButtonGroupItemProps extends Omit<
   ToggleButtonProps,
-  'isSelected' | 'onChange'
+  'isSelected' | 'defaultSelected' | 'onChange'
 > {
   id: string;
 }
 
-export function ToggleButtonGroupItem({ id, isDisabled, ...props }: ToggleButtonGroupItemProps) {
+/** A toggle button rendered inside a `ToggleButtonGroup`. */
+export function ToggleButtonGroupItem({
+  id,
+  children,
+  elementRef,
+  isDisabled,
+  onPress,
+  onPressStart,
+  onPressEnd,
+  onPressUp,
+  onPressChange,
+  type,
+  ...domProps
+}: ToggleButtonGroupItemProps) {
   const group = useContext(ToggleContext);
   if (!group) throw new Error('ToggleButtonGroupItem must be rendered inside <ToggleButtonGroup>.');
+  const localRef = useRef<HTMLButtonElement>(null);
+  const result = useToggleButtonGroupItem(
+    { id, isDisabled, onPress, onPressStart, onPressEnd, onPressUp, onPressChange, type },
+    group,
+    localRef,
+  );
   return (
-    <ToggleButton
-      {...props}
+    <button
+      {...domProps}
+      {...result.buttonProps}
+      data-disabled={isDisabled || group.isDisabled || undefined}
+      data-pressed={result.isPressed || undefined}
+      data-selected={result.isSelected || undefined}
       data-toggle-key={id}
-      isDisabled={group.isDisabled || isDisabled}
-      isSelected={group.values.has(id)}
-      onChange={(selected) => group.toggle(id, selected)}
-    />
+      ref={mergeRefs(localRef, elementRef)}
+    >
+      {children}
+    </button>
   );
 }

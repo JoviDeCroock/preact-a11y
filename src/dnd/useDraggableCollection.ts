@@ -25,6 +25,8 @@ export interface DraggableCollectionState {
   isDragging(key: CollectionKey): boolean;
   getKeysForDrag(key: CollectionKey): Set<CollectionKey>;
   getItems(key: CollectionKey): DragItem[];
+  /** Optional item text, used for localized drag button labels such as "Drag Alpha". */
+  getTextValue?(key: CollectionKey): string;
   preview?: RefObject<DragPreviewRenderer>;
   getAllowedDropOperations?: () => DropOperation[];
   startDrag(key: CollectionKey, event: DraggableCollectionStartEvent): void;

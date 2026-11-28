@@ -39,10 +39,15 @@ describe('overlay primitives', () => {
 
     await user.tab();
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
-    await user.tab();
-    expect(screen.getByRole('button', { name: 'Dismiss dialog' })).toHaveFocus();
+    // The visually hidden dismiss button is for screen readers only and is not tabbable.
+    expect(screen.getByRole('button', { name: 'Dismiss dialog' })).toHaveAttribute(
+      'tabindex',
+      '-1',
+    );
     await user.tab();
     expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
 
     await user.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledTimes(1);
