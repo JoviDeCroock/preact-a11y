@@ -317,7 +317,10 @@ describe('useToast / useToastRegion with a toast state (React Aria signature)', 
       <StateToast state={{ close: vi.fn() }} toast={{ key: 'one', timeout: 3000, timer }} />,
     );
     expect(timer.reset).toHaveBeenCalledWith(3000);
-    unmount();
+    // Preact 11 defers effect cleanups on unmount; act flushes them.
+    act(() => {
+      unmount();
+    });
     expect(timer.pause).toHaveBeenCalled();
   });
 

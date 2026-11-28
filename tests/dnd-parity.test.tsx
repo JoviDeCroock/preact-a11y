@@ -329,7 +329,10 @@ describe('useDrag and useDrop: native drag and drop', () => {
     fireEvent.dragStart(screen.getByText('Drag me'), {
       dataTransfer: asDataTransfer(new MockDataTransfer()),
     });
-    view.unmount();
+    // Preact 11 defers effect cleanups on unmount; act flushes them.
+    act(() => {
+      view.unmount();
+    });
     expect(onDragEnd).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'dragend', dropOperation: 'cancel' }),
     );

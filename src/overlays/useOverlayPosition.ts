@@ -14,6 +14,7 @@ import {
   type PlacementAxis,
   type PositionResult,
 } from './calculatePosition';
+import { px } from '../utils/px';
 
 export type { Axis, Placement, PlacementAxis, SizeAxis } from './calculatePosition';
 
@@ -277,13 +278,16 @@ export function useOverlayPosition(props: AriaPositionProps): PositionAria {
   // otherwise its position would be incorrect.
   useCloseOnScroll({ triggerRef: targetRef, isOpen, onClose: onClose && close });
 
+  // Lengths are written with units because Preact 11 no longer appends `px` to numbers.
+  const offsets = position?.position;
   const overlayStyle: JSX.CSSProperties = {
     position: position ? 'absolute' : 'fixed',
-    top: position ? undefined : 0,
-    left: position ? undefined : 0,
+    top: position ? px(offsets?.top) : '0px',
+    left: position ? px(offsets?.left) : '0px',
+    bottom: px(offsets?.bottom),
+    right: px(offsets?.right),
     zIndex: 100000,
-    ...(position?.position as JSX.CSSProperties | undefined),
-    maxHeight: position?.maxHeight ?? '100vh',
+    maxHeight: position?.maxHeight != null ? px(position.maxHeight) : '100vh',
   };
 
   return {
@@ -297,8 +301,8 @@ export function useOverlayPosition(props: AriaPositionProps): PositionAria {
       'aria-hidden': 'true',
       role: 'presentation',
       style: {
-        left: position?.arrowOffsetLeft,
-        top: position?.arrowOffsetTop,
+        left: px(position?.arrowOffsetLeft),
+        top: px(position?.arrowOffsetTop),
       },
     },
     updatePosition,

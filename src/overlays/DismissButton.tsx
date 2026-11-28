@@ -39,7 +39,7 @@ export function DismissButton({
         data-dismiss-button
         id={id}
         onClick={() => onDismiss?.()}
-        style={{ width: 1, height: 1 }}
+        style={{ width: '1px', height: '1px' }}
         tabIndex={-1}
         type="button"
       />

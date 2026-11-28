@@ -119,6 +119,39 @@ export function AssigneeField() {
 - Date, time, calendar, token, and color hooks expose accessible behavior while accepting
   consumer-owned state contracts.
 
+## Form validation
+
+Field components validate with the browser's constraint validation by default
+(`validationBehavior="native"`): invalid values block submission, the first invalid field receives
+focus, and the error message renders after the user submits. Hooks default to `'aria'`, which only
+marks fields with `aria-invalid` and leaves submission to the application.
+
+```tsx
+import { Button, Form, TextField } from 'preact-a11y/components';
+
+export function SignupForm({ serverErrors }: { serverErrors?: Record<string, string> }) {
+  return (
+    <Form validationErrors={serverErrors} onSubmit={(event) => submit(event)}>
+      <TextField
+        isRequired
+        label="Username"
+        name="username"
+        validate={(value) => (value.length < 3 ? 'Use at least 3 characters.' : null)}
+      />
+      <Button type="submit">Create account</Button>
+    </Form>
+  );
+}
+```
+
+- `validate` returns an error message (or a list of them) for invalid values.
+- `validationErrors` on `Form` shows server-side errors keyed by field `name` until the field
+  changes.
+- `errorMessage` may be a function of the validation result, for custom copy per failure.
+- Resetting the form restores each field's default value and clears its errors.
+- `useFormValidationState`, `useFormValidation`, and `useFormReset` expose the same model to custom
+  fields, and `FieldError` renders an error for a field that provides `FieldErrorContext`.
+
 ## Validation guidance
 
 1. Set `isInvalid` when the application considers a value invalid.

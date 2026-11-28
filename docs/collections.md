@@ -52,6 +52,26 @@ Listboxes, menus, and grid lists support labeled sections. A section heading is 
 content linked to a group; it is not itself a selectable item. Give an otherwise unlabeled
 collection an `aria-label` or `aria-labelledby`.
 
+## Selection behavior
+
+Listboxes, grid lists, trees, tag groups, and tables share one selection model:
+
+- `selectionMode` is `'none'`, `'single'`, or `'multiple'`.
+- `selectionBehavior="toggle"` (default) toggles items with Space or a press, like checkboxes.
+  `"replace"` selects the focused item as focus moves; Ctrl/Cmd and Shift extend the selection,
+  as in a file manager.
+- Shift+click and Shift+Arrow select ranges, Ctrl/Cmd+A selects all, and Escape clears the
+  selection unless `escapeKeyBehavior="none"`.
+- `disallowEmptySelection` keeps at least one item selected.
+- `disabledKeys` with `disabledBehavior="selection"` keeps disabled items focusable and actionable
+  while preventing selection.
+- `onAction` runs on Enter or a press when the collection is not in selection mode, or on Enter
+  and double-click with `selectionBehavior="replace"`. On touch, a long press enters selection
+  mode.
+
+Typeahead moves focus to the next item whose text starts with the typed characters. Give items
+with rich content a `textValue` so typeahead and announcements use plain text.
+
 ## Controlled collection state
 
 Component APIs accept iterable keys and emit `Set<string>` values. Hooks accept explicit focused,

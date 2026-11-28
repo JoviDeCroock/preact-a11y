@@ -121,7 +121,10 @@ describe('useOverlay', () => {
     expect(onCloseSecond).toHaveBeenCalledTimes(1);
     expect(onCloseFirst).not.toHaveBeenCalled();
 
-    second.unmount();
+    // Preact 11 defers effect cleanups on unmount; act flushes them.
+    act(() => {
+      second.unmount();
+    });
     pressOutside();
     expect(onCloseFirst).toHaveBeenCalledTimes(1);
   });

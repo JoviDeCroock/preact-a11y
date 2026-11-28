@@ -13,7 +13,7 @@ import { useOverlayPosition } from '../src/overlays/useOverlayPosition';
 
 function Example({
   triggerTop = 250,
-  containerStyle = { width: 600, height: 600 } as Record<string, unknown>,
+  containerStyle = { width: '600px', height: '600px' } as Record<string, unknown>,
   ...props
 }) {
   let targetRef = useRef(null);
@@ -25,13 +25,13 @@ function Example({
     arrowSize: 8,
     ...props,
   });
-  let style = { width: 300, height: 200, ...overlayProps.style };
+  let style = { width: '300px', height: '200px', ...overlayProps.style };
   return (
     <Fragment>
       <div
         ref={targetRef}
         data-testid="trigger"
-        style={{ left: 10, top: triggerTop, width: 100, height: 100 }}
+        style={{ left: '10px', top: `${triggerTop}px`, width: '100px', height: '100px' }}
       >
         Trigger
       </div>
@@ -427,7 +427,9 @@ describe('useOverlayPosition with positioned container', () => {
   });
 
   it('should position the overlay relative to the trigger', function () {
-    let res = render(<Example containerStyle={{ top: 150, left: 0, width: 400, height: 400 }} />);
+    let res = render(
+      <Example containerStyle={{ top: '150px', left: '0px', width: '400px', height: '400px' }} />,
+    );
     let overlay = res.getByTestId('overlay');
     let arrow = res.getByTestId('arrow');
 
@@ -449,7 +451,10 @@ describe('useOverlayPosition with positioned container', () => {
 
   it('should position the overlay relative to the trigger at top', function () {
     let res = render(
-      <Example placement="top" containerStyle={{ top: 150, left: 0, width: 400, height: 400 }} />,
+      <Example
+        placement="top"
+        containerStyle={{ top: '150px', left: '0px', width: '400px', height: '400px' }}
+      />,
     );
     let overlay = res.getByTestId('overlay');
     let arrow = res.getByTestId('arrow');
